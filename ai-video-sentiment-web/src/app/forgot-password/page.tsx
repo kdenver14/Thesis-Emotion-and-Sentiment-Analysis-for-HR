@@ -19,7 +19,7 @@ export default function ForgotPasswordPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    // Always generic: no account enumeration.
+    // Always generic so nobody can probe for accounts.
     await requestPasswordReset(email);
     setSent(true);
     setLoading(false);

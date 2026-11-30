@@ -1,10 +1,7 @@
 import { z } from "zod";
 import { PHONE_FORMAT_MESSAGE, STORED_PHONE_PATTERN } from "~/lib/phone";
 
-// UI never sends a status (defaults to "Active"). "Archived" replaces
-// deleting: the employee leaves the lists and pickers, their sessions stay
-// linked, and Restore brings them back. Rows from before archiving existed
-// said "Deleted"; startup renames them (renameLegacyDeletedEmployees).
+// Archived replaces deleting. Old rows said "Deleted" and get renamed at startup.
 export const ARCHIVED_STATUS = "Archived";
 export const EMPLOYEE_STATUSES = ["Active", ARCHIVED_STATUS] as const;
 

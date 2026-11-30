@@ -1,4 +1,3 @@
-// Route-level skeleton shown while the dashboard's server data resolves.
 export default function DashboardLoading() {
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-8">

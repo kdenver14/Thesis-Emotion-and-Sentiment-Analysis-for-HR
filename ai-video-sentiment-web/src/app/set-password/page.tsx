@@ -3,8 +3,6 @@ import { auth } from "~/server/auth";
 import { getMustChangePassword } from "~/server/repositories/user";
 import { SetPasswordForm } from "./SetPasswordForm";
 
-// Only for an account still on its emailed temporary password; everyone else
-// goes straight to the dashboard.
 export default async function SetPasswordPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");

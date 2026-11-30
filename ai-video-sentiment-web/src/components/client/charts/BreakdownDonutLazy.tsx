@@ -2,8 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-// Keeps recharts out of the session page's first load (slow mobile data);
-// dynamic(ssr:false) is only allowed from a client boundary like this one.
+// Keeps recharts out of the first load. ssr:false only works from a client file.
 export const BreakdownDonutLazy = dynamic(
   () => import("./BreakdownDonut").then((m) => m.BreakdownDonut),
   {

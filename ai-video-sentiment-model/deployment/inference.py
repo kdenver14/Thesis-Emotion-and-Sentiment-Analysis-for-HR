@@ -27,7 +27,6 @@ class VideoProcessor:
             if not cap.isOpened():
                 raise ValueError(f"Video not found: {video_path}")
 
-            # Try and read first frame to validate video
             ret, frame = cap.read()
             if not ret or frame is None:
                 raise ValueError(f"Video not found: {video_path}")
@@ -52,14 +51,12 @@ class VideoProcessor:
         if (len(frames) == 0):
             raise ValueError("No frames could be extracted")
 
-        # Pad or truncate frames
         if len(frames) < 30:
             frames += [np.zeros_like(frames[0])] * (30 - len(frames))
         else:
             frames = frames[:30]
 
-        # Before permute: [frames, height, width, channels]
-        # After permute: [frames, channels, height, width]
+        # [frames, h, w, c] to [frames, c, h, w]
         return torch.FloatTensor(np.array(frames)).permute(0, 3, 1, 2)
 
 
@@ -93,7 +90,6 @@ class AudioProcessor:
 
             mel_spec = mel_spectrogram(waveform)
 
-            # Normalize
             mel_spec = (mel_spec - mel_spec.mean()) / mel_spec.std()
 
             if mel_spec.size(2) < 300:
@@ -123,11 +119,9 @@ class VideoUtteranceProcessor:
         segment_path = os.path.join(
             temp_dir, f"segment_{start_time}_{end_time}.mp4")
 
-        # -ss before -i jumps to the line; after -i, ffmpeg decoded from 0:00
-        # for every line, so late lines got slower. Video frames match the old
-        # cut; audio can differ in AAC noise-fill detail (5-clip spot check
-        # 2026-11-15: same labels; full parity run not finished). The end is
-        # a length (-t): "-to" before -i keeps one extra frame.
+        # -ss before -i seeks instead of decoding from 0:00. Use -t, since -to before -i keeps an extra frame.
+        # Audio can differ slightly in AAC noise-fill: a 5-clip check on 2026-11-15 gave the
+        # same labels, the full parity run was never finished.
         subprocess.run([
             "ffmpeg",
             "-ss", str(start_time),
@@ -230,15 +224,7 @@ def predict_fn(input_data, model_dict):
     utterance_processor = VideoUtteranceProcessor()
     predictions = []
 
-    # CPU-bound per-segment prep (ffmpeg subprocess + cv2 decode + torchaudio
-    # mel-spec + tokenizer) runs in a thread pool. ffmpeg releases the GIL
-    # inside subprocess.run, tokenizer (BertTokenizerFast) is thread-safe, and
-    # cv2/torchaudio work on isolated per-call paths and tensors. The model
-    # forward itself stays serial on the main thread: the GPU is shared with
-    # Whisper and pyannote and this pipeline is not thread-safe across them.
-    # Inputs reaching the model are byte-identical to the serial version
-    # (same ffmpeg command, same codecs, same resize/mel-spec params) so
-    # accuracy is unchanged.
+    # Segment prep runs in threads. The model forward stays serial on the main thread, since it shares the GPU with Whisper and pyannote.
     def _prep_segment(segment):
         try:
             segment_path = utterance_processor.extract_segment(
@@ -278,12 +264,10 @@ def predict_fn(input_data, model_dict):
                 print("Segment failed inference: " + item["error"])
                 continue
 
-            # Move to device
             text_inputs = {k: v.to(device) for k, v in item["text_inputs"].items()}
             video_frames = item["video_frames"].unsqueeze(0).to(device)
             audio_features = item["audio_features"].unsqueeze(0).to(device)
 
-            # Get predictions
             with torch.inference_mode():
                 outputs = model(text_inputs, video_frames, audio_features)
                 emotion_probs = torch.softmax(outputs["emotions"], dim=1)[0]

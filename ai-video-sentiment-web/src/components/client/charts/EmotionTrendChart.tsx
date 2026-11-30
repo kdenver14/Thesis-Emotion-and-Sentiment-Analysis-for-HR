@@ -26,9 +26,7 @@ function hasSessions(row: EmotionTrendRow): boolean {
   return Object.values(row.emotions).some((v) => v > 0);
 }
 
-// A day without sessions carries no values, so its point is left out (the
-// lines bridge it) instead of being drawn as a false 0%. The chart starts at
-// the first day with a session rather than at weeks of empty days.
+// Days without sessions are skipped, not drawn as 0%.
 function flatten(rows: EmotionTrendRow[]): ChartRow[] {
   const first = rows.findIndex(hasSessions);
   if (first === -1) return [];
@@ -55,9 +53,6 @@ interface Props {
   windows: readonly number[];
   initialDays: number;
   view: EmotionView;
-  // Current ?type= filter from the dashboard URL. The parent remounts this
-  // chart on type change (via `key`) so `data` seeds correctly; the prop
-  // is used here only to carry the filter into window-pill refetches.
   sessionType?: string;
 }
 
@@ -76,8 +71,7 @@ export function EmotionTrendChart({
   const chartData = useMemo(() => flatten(rows), [rows]);
   const empty = useMemo(() => isEmpty(rows), [rows]);
   const visibleKeys = view === "expressive" ? EXPRESSIVE_KEYS : EMOTION_KEYS;
-  // Neutral dwarfs every expressive line; drop the fixed 0–100 ceiling in
-  // expressive view so the remaining lines aren't flattened to the axis.
+  // Neutral dwarfs the rest, so drop the fixed 0-100 axis in expressive view.
   const yDomain: [number, number | "auto"] =
     view === "expressive" ? [0, "auto"] : [0, 100];
 
@@ -187,14 +181,12 @@ export function EmotionTrendChart({
                 {visibleKeys.map((e) => (
                   <Line
                     key={e}
-                    // Straight segments: curve smoothing invents bumps between
-                    // a few daily points.
+                    // Straight lines. Smoothing invents bumps between a few points.
                     type="linear"
                     dataKey={e}
                     name={e}
                     stroke={EMOTION_HEX[e]?.bg ?? "#6b7280"}
                     strokeWidth={2}
-                    // A dot marks each day that had sessions.
                     dot={{
                       r: 3,
                       strokeWidth: 0,

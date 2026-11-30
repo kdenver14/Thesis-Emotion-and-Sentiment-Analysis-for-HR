@@ -1,9 +1,6 @@
 import { z } from "zod";
 
-// Validates the Python inference server's JSON before it is persisted.
-// Out-of-process boundary: the web app must not trust `as InferenceResult`.
-// Unknown keys are stripped (forward-compatible with model additions);
-// shape and types are enforced so malformed output cannot corrupt the DB.
+// Don't trust the Python output, check its shape before saving. Unknown keys are stripped.
 
 const MAX_UTTERANCE_TEXT = 10_000;
 
@@ -16,9 +13,7 @@ const utteranceSchema = z.object({
   start_time: z.number().finite().nonnegative(),
   end_time: z.number().finite().nonnegative(),
   text: z.string().max(MAX_UTTERANCE_TEXT),
-  // Python sends null when a segment overlaps no diarized speech (pauses,
-  // noise) or diarization is off; the route stores it as an unassigned line.
-  // Normalized to undefined so the domain type (`speaker?: string`) holds.
+  // null when a segment has no diarized speaker.
   speaker: z
     .string()
     .max(200)

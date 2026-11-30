@@ -55,8 +55,7 @@ export function AssignEmployee({
     );
   }
 
-  // Name and "Change" are separate controls: a link nested in a button gave
-  // one click two meanings and is not valid for assistive tech.
+  // Name and "Change" are separate controls. A link inside a button isn't valid.
   return (
     <span className="inline-flex items-baseline gap-2">
       {assigned ? (

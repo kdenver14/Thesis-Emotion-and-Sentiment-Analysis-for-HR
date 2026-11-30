@@ -45,8 +45,7 @@ export async function getSessions(
   const scope = await getAccessScope();
   if (scope.kind === "unauthenticated") return [];
   const userId = scope.kind === "own" ? scope.userId : null;
-  // Untrusted filter object: strip anything that fails validation
-  // rather than 500 the dashboard on a malformed sessionType.
+  // Drop bad filters instead of failing the whole dashboard.
   const parsed = sessionFiltersSchema.safeParse(filters);
   return getSessionsByUser(userId, parsed.success ? parsed.data : {});
 }
@@ -80,16 +79,12 @@ export async function getDashboardEmotionMetrics(sessionType?: string) {
     };
   }
   const userId = scope.kind === "own" ? scope.userId : null;
-  // Validate the untrusted sessionType the same way getSessions does:
-  // reuse the shared filters schema so a garbage value is dropped rather
-  // than reaching Prisma. Only { sessionType } is parsed here.
   const parsed = sessionFiltersSchema.safeParse({ sessionType });
   const safeType = parsed.success ? parsed.data.sessionType : undefined;
   return getAggregateEmotionMetrics(userId, safeType);
 }
 
-// Role-gated emotion trend. `days` is client-supplied and untrusted —
-// resolveTrendDays clamps it per role (STAFF → no access → []).
+// `days` comes from the client. resolveTrendDays clamps it per role.
 export async function getEmotionTrend(
   days: number,
   sessionType?: string,
@@ -151,7 +146,6 @@ export async function assignSessionEmployee(
 ): Promise<void> {
   await assertCanMutate();
   const userId = await requireScopeUserId();
-  // null unassigns; otherwise only an active employee can be linked.
   if (
     employeeId !== null &&
     (await findActiveEmployeeIds([employeeId])).length === 0
@@ -186,9 +180,6 @@ export async function setEmployeeSpeaker(
   await updateEmployeeSpeaker(sessionId, userId, employeeSpeakerId);
 }
 
-// Meeting only: bind a declared participant to a detected speaker label
-// (or null to unbind). employeeId must be a participant of the session;
-// the repo layer enforces speaker-label uniqueness within the session.
 export async function bindMeetingParticipantSpeaker(
   sessionId: string,
   employeeId: string,

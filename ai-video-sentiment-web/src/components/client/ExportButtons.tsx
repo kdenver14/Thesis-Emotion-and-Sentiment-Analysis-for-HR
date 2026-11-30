@@ -10,7 +10,6 @@ interface ExportButtonsProps {
   userRole?: string;
 }
 
-// One Export button that opens the formats (PDF report, CSV data).
 export function ExportButtons({
   sessionId,
   aggregateParams,
@@ -40,8 +39,7 @@ export function ExportButtons({
   );
 }
 
-// Disclosure (button + links), not an ARIA menu: Tab reaches each format, so
-// no arrow-key handling is needed. Closes on outside click and Escape.
+// A disclosure, not an ARIA menu, so Tab is enough.
 function ExportMenu({
   label,
   pdfHref,

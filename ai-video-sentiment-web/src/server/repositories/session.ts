@@ -33,11 +33,7 @@ export interface ParsedSession {
   topEmotion: string;
   topSentiment: string;
   avgEmotions: Score[];
-  // Main-sentiment tally of the lines (label -> count). Every sentiment %
-  // is built from it with sentimentFromCounts.
   sentimentCounts: EmotionCounts;
-  // Main-emotion tally of the lines (neutral included). Reports pool these
-  // across sessions with mergeEmotionCounts, as the dashboard does.
   emotionCounts: EmotionCounts;
   summary: string;
   durationSecs: number | null;
@@ -51,8 +47,7 @@ export interface ParsedSession {
     department: string | null;
     status: string;
   } | null;
-  // Meeting participants' names, in the order they were added. Meetings use
-  // these instead of `employee`.
+  // Meetings use these instead of `employee`.
   attendeeNames: string[];
   handledBy: { id: string; name: string | null } | null;
   status: string;
@@ -104,10 +99,7 @@ export interface EmotionTrendRow {
   emotions: Record<string, number>;
 }
 
-// Trend/heatmap buckets must agree with the client's calendar day so a
-// session uploaded "today" lands on today's row. Server may run in UTC;
-// client is Philippines-based (Arup HR). Format in Asia/Manila so both
-// the session key and the cursor key share the same TZ.
+// Bucket days in Manila time so a session uploaded today lands on today's row.
 const DASHBOARD_TZ = "Asia/Manila";
 const ymdFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: DASHBOARD_TZ,
@@ -208,7 +200,6 @@ const SESSION_SELECT = {
     },
     orderBy: { createdAt: "asc" },
   },
-  // Stored tally, not the utterances: a list never loads utterance rows.
   emotionCounts: true,
   utteranceCount: true,
 } as const;
@@ -236,11 +227,7 @@ export async function getSessionsByUser(
     return rows.map(parseSession);
   }
 
-  // Employee-scoped: single-employee sessions (employeeId match) OR
-  // meeting sessions where the employee is a declared participant. For
-  // meetings, metrics are recomputed from only that employee's mapped
-  // speaker's utterances; an unbound participant has no attributable
-  // data and the meeting is omitted until bound.
+  // For meetings, only this employee's own speaker lines count. Unbound participants are skipped.
   const employeeId = filters.employeeId;
   const rows = await db.analysisSession.findMany({
     where: {
@@ -273,7 +260,6 @@ export async function getSessionsByUser(
         sentiments: JSON.parse(u.sentiments) as Score[],
       }));
     const metrics = computeEmployeeSessionMetrics(slice);
-    // Only this employee's own lines count toward their sentiment.
     const sentimentCounts = countTopSentiments(slice);
     result.push({
       ...parseSession(row),
@@ -367,15 +353,12 @@ export async function getAggregateEmotionMetrics(
   expressive: ExpressiveBreakdown;
   allEmotions: TopEmotionBreakdown;
   sentiment: SentimentBreakdown;
-  // Completed sessions behind these figures (the dashboard numbers row).
   sessionCount: number;
 }> {
   const where: Record<string, unknown> = { status: "COMPLETED" };
   if (userId) where.userId = userId;
   if (sessionType) where.sessionType = sessionType;
 
-  // One row per session: its stored tallies replace loading every utterance
-  // of every completed session.
   const rows = await db.analysisSession.findMany({
     where,
     select: {
@@ -390,7 +373,6 @@ export async function getAggregateEmotionMetrics(
   );
   const totalUtterances = rows.reduce((sum, s) => sum + s.utteranceCount, 0);
 
-  // Share of all lines (every session's lines pooled), like the emotions.
   const sentimentCounts = mergeEmotionCounts(
     rows.map((s) => JSON.parse(s.sentimentCounts) as EmotionCounts),
   );
@@ -410,9 +392,7 @@ export type SessionTallyRow = {
   utteranceCount: number;
 };
 
-// Stored per-line tallies of every completed session dated on or after
-// `since` (optionally one session type), any owner: callers gate by role
-// (Director quarterly report, Manager month comparison).
+// No owner filter here, callers check the role.
 export async function getCompletedTalliesSince(
   since: Date,
   sessionType?: string,
@@ -469,9 +449,6 @@ export async function getEmotionTrendsOverTime(
       avgSentiments: JSON.parse(s.avgSentiments) as Score[],
     }));
   } else {
-    // Same employee-scoping as getSessionsByUser: meetings contribute
-    // only the employee's mapped-speaker slice; unbound participant
-    // meetings are omitted.
     const sessions = await db.analysisSession.findMany({
       where: {
         ...baseWhere,
@@ -636,10 +613,8 @@ export async function getEmotionHeatmap(
   return result;
 }
 
-// Completed sessions whose stored per-line figures are missing: saved by a
-// build from before emotionCounts (utteranceCount 0) or sentimentCounts
-// ("{}") existed. Utterances come without orderBy, the same first-seen order
-// as every other tally.
+// Sessions saved before the tally columns existed. No orderBy on purpose: fetch
+// order is first-seen order, which breaks ties in the tallies.
 export async function findSessionsMissingTallies(): Promise<
   {
     id: string;
@@ -699,7 +674,6 @@ export async function updateSessionResult(
     topSentiment: string;
     summary: string;
     durationSecs: number | null;
-    // From computeSessionTallies() over these same utterances.
     emotionCounts: string;
     sentimentCounts: string;
     utterances: Array<{
@@ -748,10 +722,7 @@ export async function updateSessionFailed(
   });
 }
 
-// Upload state machine: createUpload writes UPLOADING; this flips to
-// PROCESSING only after the object is confirmed in storage, so a client
-// that dies mid-upload leaves an UPLOADING (abandonable) row, never a
-// PROCESSING spinner that never resolves.
+// Only flips once the file is in storage, so a dead upload stays UPLOADING instead of spinning forever.
 export async function markSessionProcessing(sessionId: string): Promise<void> {
   await db.analysisSession.update({
     where: { id: sessionId },
@@ -759,8 +730,7 @@ export async function markSessionProcessing(sessionId: string): Promise<void> {
   });
 }
 
-// The browser reports its own failed upload. Only an UPLOADING row owned by
-// the uploader flips, so a late report never overwrites a real result.
+// Only an UPLOADING row flips, so a late report can't overwrite a real result.
 export async function failUploadingSession(
   sessionId: string,
   userId: string,
@@ -794,9 +764,7 @@ export async function deleteSession(
 
 const UNFINISHED_STATUSES = ["UPLOADING", "PROCESSING"];
 
-// Cancel = delete, but only while the analysis is unfinished, so a cancel
-// that races the result callback never wipes a completed session. Returns the
-// R2 key to purge, or null when nothing was cancelled.
+// Only unfinished sessions, so a cancel can't wipe a result that just came in.
 export async function deleteUnfinishedSession(
   sessionId: string,
   userId: string | null,
@@ -836,9 +804,6 @@ export async function updateSessionEmployee(
   });
 }
 
-// Records that this session's onboarding candidate has been promoted to an
-// Employee. Ownership is enforced via the parent session relation so a user
-// cannot mark a candidate they do not own.
 export async function markCandidatePromoted(
   sessionId: string,
   userId: string | null,
@@ -853,10 +818,7 @@ export async function markCandidatePromoted(
   });
 }
 
-// Marks this session's onboarding candidate as rejected. The WHERE guards make
-// the precondition atomic: a candidate that is already promoted or already
-// rejected is left untouched (a stale tab cannot reset the retention clock).
-// Returns the number of rows updated so the caller can detect a no-op.
+// The where clause skips promoted or already rejected candidates, so a stale tab can't reset the clock.
 export async function setCandidateRejected(
   sessionId: string,
   userId: string | null,
@@ -874,7 +836,6 @@ export async function setCandidateRejected(
   return res.count;
 }
 
-// Clears the rejection so HR can undo a mistake before the deletion date.
 export async function clearCandidateRejection(
   sessionId: string,
   userId: string | null,
@@ -888,9 +849,6 @@ export async function clearCandidateRejection(
   });
 }
 
-// Deletes every interview session whose candidate was rejected before the
-// cutoff and never promoted. Deleting the AnalysisSession cascades to its
-// utterances, participants, and the candidate. Returns the number deleted.
 export async function deleteExpiredRejectedCandidateSessions(
   cutoff: Date,
 ): Promise<number> {
@@ -919,9 +877,7 @@ export async function updateEmployeeSpeaker(
   });
 }
 
-// Binds one declared meeting participant to a detected speaker label (or
-// null to unbind). speakerLabel is unique per session, so a label is
-// first released from any other participant holding it.
+// speakerLabel is unique per session, so take it off any other participant first.
 export async function setParticipantSpeaker(
   sessionId: string,
   userId: string | null,
@@ -971,9 +927,7 @@ export async function renameSpeaker(
   });
   if (!session) throw new Error("Session not found");
 
-  // speakerLabel is the join key for meeting per-employee analytics, so a
-  // speaker rename must move the participant binding too or the meeting
-  // silently drops out of that employee's history.
+  // speakerLabel is the employee join key, so the participant binding has to move with the rename.
   await db.$transaction([
     db.utterance.updateMany({
       where: { sessionId, speaker: oldName },

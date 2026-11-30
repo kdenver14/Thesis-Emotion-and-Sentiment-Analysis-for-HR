@@ -11,17 +11,10 @@ import {
 } from "~/server/repositories/session";
 import { createEmployee } from "~/server/repositories/employee";
 
-/**
- * Promotes an interview session's onboarding candidate to an Employee in one
- * step: creates the employee, auto-assigns this session to them, and records
- * the link so the action is idempotent across page reloads.
- */
 export async function promoteCandidateToEmployee(
   sessionId: string,
 ): Promise<{ employeeId?: string; error?: string }> {
   const actor = await requireMutator();
-  // requireMutator already rejected unauthenticated/DIRECTOR callers, so
-  // this only narrows STAFF (own id) vs MANAGER (null = unrestricted).
   const scopeUserId = await requireScopeUserId();
 
   const session = await getSessionById(sessionId, scopeUserId);
@@ -30,8 +23,7 @@ export async function promoteCandidateToEmployee(
     return { error: "This session has no interview candidate" };
   }
   if (candidate.promotedEmployeeId) {
-    // Already promoted (e.g. a stale tab). Return the existing link instead
-    // of creating a duplicate employee.
+    // Already promoted, probably from a stale tab.
     return { employeeId: candidate.promotedEmployeeId };
   }
   if (candidate.rejectedAt) {
@@ -52,9 +44,6 @@ export async function promoteCandidateToEmployee(
   return { employeeId: employee.id };
 }
 
-// Marks the interview candidate as rejected, starting the retention clock.
-// The session is auto-deleted by the retention service once the window
-// elapses. Fails if there is no candidate or it was already promoted.
 export async function rejectCandidate(
   sessionId: string,
 ): Promise<{ error?: string }> {
@@ -70,7 +59,7 @@ export async function rejectCandidate(
     return { error: "This candidate was already promoted to an employee" };
   }
   if (candidate.rejectedAt) {
-    // Already rejected (e.g. a stale tab). No-op rather than resetting the clock.
+    // Already rejected. Don't reset the clock.
     return {};
   }
 
@@ -79,7 +68,6 @@ export async function rejectCandidate(
   return {};
 }
 
-// Clears a rejection so HR can correct a mistake before the deletion date.
 export async function undoCandidateRejection(
   sessionId: string,
 ): Promise<{ error?: string }> {

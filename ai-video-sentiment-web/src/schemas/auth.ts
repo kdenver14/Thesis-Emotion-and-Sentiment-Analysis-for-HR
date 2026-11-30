@@ -3,16 +3,12 @@ import { z } from "zod";
 export const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters long"),
-  // Single-use handoff from the 2FA server action to authorize(). Absent on
-  // the client form (react-hook-form never registers it); present only on the
-  // programmatic signIn() call that completes a code-verified login.
+  // Only set by the signIn() call after a verified code.
   proof: z.string().optional(),
 });
 
 export type LoginSchema = z.infer<typeof loginSchema>;
 
-// Account names: letters (any alphabet), spaces, hyphens, apostrophes and
-// periods. No digits or other symbols.
 export const userNameSchema = z
   .string()
   .trim()
@@ -23,7 +19,7 @@ export const userNameSchema = z
     "Only letters, spaces, hyphens (-), apostrophes (') and periods (.) are allowed",
   );
 
-// 72 = bcrypt's hard input ceiling (bytes beyond are silently dropped).
+// bcrypt ignores anything past 72 bytes.
 export const PASSWORD_MAX = 72;
 export const passwordSchema = z
   .string()

@@ -11,13 +11,11 @@ import {
 import { deleteObject } from "~/server/storage/r2";
 import { computeAverages } from "~/types/analysis";
 
-export const runtime = "nodejs"; // HMAC (node:crypto), not edge
+export const runtime = "nodejs"; // node:crypto, not edge
 
 const SIG_HEADER = "x-inference-signature"; // "sha256=<hex>"
 
-// Verify the EXACT bytes Modal POSTed before any JSON parse. req.json() first
-// would discard the raw body and any whitespace/key-order drift would break
-// verification.
+// Verify the raw bytes before parsing. Any reformatting would break the signature.
 function verify(
   raw: string,
   signature: string | null,
@@ -31,8 +29,8 @@ function verify(
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// Failure texts the inference server writes itself. Anything else is a raw
-// library error (an ffmpeg log, server file paths) and stays out of the UI.
+// Messages server.py writes itself, keep them in sync. Anything else is a raw
+// library error (ffmpeg logs, file paths) and stays out of the UI.
 const SAFE_FAILURE_PREFIXES = [
   "Video download failed",
   "Video exceeds the 3 GB limit",
@@ -49,8 +47,7 @@ function publicFailureReason(raw: unknown): string {
     : GENERIC_FAILURE;
 }
 
-// Best-effort: a delete failure must not fail the callback (results are
-// already persisted). Orphaned objects are swept separately if needed.
+// Results are already saved, so a failed delete doesn't fail the callback.
 async function purge(videoKey: string | undefined): Promise<void> {
   if (!videoKey) return;
   await deleteObject(videoKey).catch(() => undefined);
@@ -91,14 +88,12 @@ export async function POST(req: Request) {
   if (!sessionRow) {
     return NextResponse.json({ error: "Unknown session" }, { status: 404 });
   }
-  // Idempotent: a retried/duplicate callback on a terminal session is a
-  // no-op, never a double write.
+  // Duplicate callbacks are a no-op.
   if (sessionRow.status === "COMPLETED" || sessionRow.status === "FAILED") {
     return NextResponse.json({ ok: true, ignored: true });
   }
 
   if (payload.status === "failed") {
-    // The full text goes to the server log only.
     console.error(
       `inference-callback: analysis failed for ${sessionId}:`,
       payload.error,
@@ -110,7 +105,7 @@ export async function POST(req: Request) {
 
   const parsed = inferenceResultSchema.safeParse(payload.result);
   if (!parsed.success) {
-    // Paths and messages only, never the payload (it holds transcript text).
+    // Never log the payload, it has transcript text.
     console.error(
       `inference-callback: result rejected for ${sessionId}`,
       parsed.error.issues
@@ -126,8 +121,6 @@ export async function POST(req: Request) {
   }
 
   const analysis = parsed.data;
-  // Raw model averages are kept as-is; every per-line figure (tallies, top
-  // sentiment, summary text) comes from one shared function.
   const { avgEmotions, avgSentiments, topEmotion } = computeAverages(
     analysis.utterances,
   );

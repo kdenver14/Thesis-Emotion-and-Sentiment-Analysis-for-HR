@@ -14,15 +14,13 @@ import { getAccessScope } from "~/server/auth/guards";
 
 const MAX_EMPLOYEE_NAME = 200;
 
-// Employees are one shared directory: every role sees, and every non-Director
-// edits, all of them (user decision 2026-11-07). Sessions stay owner-scoped.
+// Employees are one shared directory. Sessions stay owner-scoped.
 export async function getEmployees(): Promise<EmployeeRow[]> {
   const scope = await getAccessScope();
   if (scope.kind === "unauthenticated") return [];
   return findEmployeesByUser(null);
 }
 
-// Shown on the Employees page only; pickers never offer archived employees.
 export async function getArchivedEmployees(): Promise<EmployeeRow[]> {
   const scope = await getAccessScope();
   if (scope.kind === "unauthenticated") return [];
@@ -74,8 +72,6 @@ export async function renameEmployee(
   await updateEmployeeName(employeeId, null, trimmed);
 }
 
-// Archive replaces delete: the employee leaves the lists and pickers, their
-// sessions stay linked, and restoring brings them back.
 async function setArchived(
   employeeId: string,
   archived: boolean,

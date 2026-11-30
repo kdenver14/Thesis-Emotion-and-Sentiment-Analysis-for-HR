@@ -1,18 +1,4 @@
-"""Local inference server (runs on the host Mac).
-
-- POST /trigger: same contract as the Modal `trigger` endpoint (bearer
-  token, {sessionId, videoUrl, ext, callbackUrl}), so the web app switches
-  between Modal and this server by changing MODAL_TRIGGER_URL only. Results
-  go back through the same HMAC-signed callback.
-- POST /cancel: {sessionId}. Drops a queued job or kills a running one.
-- POST /infer: direct file upload, for curl testing.
-
-Each analysis runs in its own process (job_worker.py), so a cancel can stop
-it at once and memory is released after every video.
-
-Download, signing and callback mirror modal_app.py; keep the signature
-format in sync with src/app/api/inference-callback/route.ts.
-"""
+"""Local inference server: /trigger (same contract as Modal), /cancel, and /infer for curl tests."""
 
 import asyncio
 import hashlib
@@ -32,7 +18,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import requests  # locked requests==2.32.5
+import requests
 import uvicorn
 from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
@@ -42,20 +28,19 @@ logger = logging.getLogger("inference-server")
 
 HERE = Path(__file__).resolve().parent
 WORKER = HERE / "job_worker.py"
-# Pending jobs (metadata + downloaded video) persist here, so a restart
-# resumes them instead of leaving sessions stuck in PROCESSING.
+# Pending jobs live here so a restart resumes them.
 JOBS_DIR = Path(os.environ.get("JOBS_DIR", HERE / "jobs"))
 
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB (/infer)
-MAX_VIDEO_BYTES = 3 * 1024 * 1024 * 1024  # 3 GB (/trigger), same as the web cap
-CHUNK_BYTES = 1024 * 1024  # 1 MB
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+MAX_VIDEO_BYTES = 3 * 1024 * 1024 * 1024  # same cap as the web app
+CHUNK_BYTES = 1024 * 1024
 DOWNLOAD_TIMEOUT_S = 120
 CALLBACK_TIMEOUT_S = 30
 CALLBACK_ATTEMPTS = 3  # rides out a dev-server reload mid-callback
 CALLBACK_RETRY_DELAY_S = 10
 HTTP_NOT_FOUND = 404
 SIG_HEADER = "X-Inference-Signature"
-# Prisma cuid. It also names the job files, so it must never carry a path.
+# It also names the job files, so it must never contain a path.
 SESSION_ID = re.compile(r"[a-z0-9]{20,40}")
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".avi"}  # same as web upload.ts
 RESTART_LOST_MESSAGE = (
@@ -63,21 +48,16 @@ RESTART_LOST_MESSAGE = (
     "Please upload it again."
 )
 
-# Analysis runs strictly one job at a time: each worker loads the model,
-# Whisper and pyannote, and two at once would not fit this Mac's RAM.
-# Downloads start as soon as a job arrives, so a job waiting in line never
-# outlives its 1 h presigned URL.
+# One job at a time: two workers loading the models at once won't fit in RAM.
+# Downloads start right away so a queued job's 1 h URL doesn't expire.
 analysis_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="analysis")
 download_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="download")
 
-# Cancellation state. One lock covers "check cancelled + start worker" and
-# "mark cancelled + find worker", so a cancel can never slip between them.
+# One lock so a cancel can't slip between the check and the worker start.
 _lock = threading.Lock()
 _cancelled: set[str] = set()
 _running: dict[str, subprocess.Popen] = {}
-# Set on shutdown. Workers live in their own process group (so a cancel can
-# kill their ffmpeg children), which also means Ctrl+C never reaches them:
-# shutdown kills them itself and leaves their job files for the next start.
+# Workers have their own process group, so Ctrl+C doesn't reach them. Shutdown kills them and keeps their job files.
 _stopping = threading.Event()
 
 
@@ -100,7 +80,6 @@ def _consume_cancel(key: str) -> bool:
 
 
 def _kill(proc: subprocess.Popen) -> None:
-    """Kill a worker and its ffmpeg children (one process group)."""
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except ProcessLookupError:
@@ -141,13 +120,9 @@ def _sign(body: bytes, secret: str) -> str:
 
 
 def _post_callback(meta: dict, payload: dict) -> None:
-    """Sign the EXACT serialized bytes that are POSTed (the web route verifies
-    the raw body before parsing)."""
+    """Sign the exact bytes that get POSTed. Keep in sync with inference-callback/route.ts."""
     sid = meta["sessionId"]
-    # The web app runs on this same Mac, so CALLBACK_URL (deployment/.env)
-    # reaches it directly. The callbackUrl saved with the job points at the
-    # tunnel as it was at upload time, and a quick tunnel's URL changes on
-    # every restart, which would strand the result.
+    # The web app is on this Mac, so post straight to CALLBACK_URL.
     url = os.environ.get("CALLBACK_URL") or meta["callbackUrl"]
     body = json.dumps(payload, separators=(",", ":")).encode()
     headers = {
@@ -187,8 +162,8 @@ def _download(video_url: str, dest: Path) -> None:
                     raise ValueError("Video exceeds the 3 GB limit")
                 out.write(chunk)
     except requests.RequestException as exc:
-        # requests messages embed the presigned URL (signature included) and
-        # this error is persisted and shown in the UI, so never forward it.
+        # requests' error text contains the presigned URL and this message is shown
+        # in the UI, so never put exc in it.
         status = getattr(exc.response, "status_code", None)
         detail = f"HTTP {status}" if status else type(exc).__name__
         raise RuntimeError(f"Video download failed: {detail}") from None
@@ -196,8 +171,7 @@ def _download(video_url: str, dest: Path) -> None:
 
 
 def _run_worker(key: str, video: Path) -> dict | None:
-    """Analyze `video` in a child process. Returns the worker's payload, or
-    None when the job was cancelled before or while it ran."""
+    """Returns None if the job was cancelled."""
     out = video.with_name(video.name + ".result.json")
     with _lock:
         if _stopping.is_set():
@@ -209,7 +183,7 @@ def _run_worker(key: str, video: Path) -> dict | None:
             [sys.executable, str(WORKER), str(video), str(out)],
             cwd=HERE,
             env={**os.environ, "PYTHONUNBUFFERED": "1"},
-            start_new_session=True,  # own process group: a cancel also kills its ffmpeg children
+            start_new_session=True,  # own process group, so a cancel also kills ffmpeg
         )
         _running[key] = proc
     try:
@@ -233,8 +207,7 @@ def _accept(meta: dict, video_url: str) -> None:
     if _consume_cancel(sid):
         return
     meta_path, video = _job_files(meta)
-    # Metadata first: a crash mid-download is then visible on restart. The
-    # presigned URL is never written to disk.
+    # Metadata first so a crash mid-download shows up on restart. The presigned URL is never written to disk.
     meta_path.write_text(json.dumps(meta))
     try:
         _download(video_url, video)
@@ -250,8 +223,7 @@ def _analyze(meta: dict) -> None:
     _, video = _job_files(meta)
     payload = _run_worker(sid, video)
     if _stopping.is_set():
-        # Killed (or never started) by shutdown: no callback, keep the job
-        # files so _resume_pending runs it again on the next start.
+        # Stopped by shutdown: keep the job files so it runs again next start.
         logger.info("Server stopping; %s will resume on the next start", sid)
         return
     if payload is None:
@@ -265,7 +237,6 @@ def _analyze(meta: dict) -> None:
 
 
 def _resume_pending() -> None:
-    """Re-queue jobs a previous run accepted but never finished, oldest first."""
     for meta_path in sorted(JOBS_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime):
         if meta_path.name.endswith(".result.json"):
             continue
@@ -331,8 +302,7 @@ async def infer(file: UploadFile = File(...)):
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
-    # Stream to disk with a running byte cap; reading the whole body
-    # first (file.read()) would defeat the limit (OOM on a hostile body).
+    # Stream with a byte cap. Reading the whole body first would defeat it.
     with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
         tmp_path = tmp.name
         total = 0
@@ -347,7 +317,6 @@ async def infer(file: UploadFile = File(...)):
             tmp.write(chunk)
 
     try:
-        # Same single worker slot as /trigger jobs.
         payload = await asyncio.wrap_future(
             analysis_pool.submit(_run_worker, f"infer:{uuid.uuid4()}", Path(tmp_path))
         )
@@ -362,5 +331,5 @@ async def infer(file: UploadFile = File(...)):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
-    # Loopback only: the web app on this Mac is the only caller.
+    # Loopback only, the web app is the only caller.
     uvicorn.run("server:app", host="127.0.0.1", port=port, reload=False)

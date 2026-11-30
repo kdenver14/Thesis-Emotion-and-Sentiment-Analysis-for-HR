@@ -25,13 +25,11 @@ import {
   type SentimentBreakdown,
 } from "~/types/analysis";
 
-// A year of calendar quarters, the current one included (to date).
 export const REPORT_QUARTERS = 4;
 
 export type PeriodStats = {
   sessionCount: number;
   lineCount: number;
-  // Share of lines, the same rule as the dashboard.
   sentiment: SentimentBreakdown;
   expressivenessPct: number;
   topEmotion: { label: string; pct: number } | null;
@@ -53,7 +51,7 @@ function summarize(rows: SessionTallyRow[]): PeriodStats {
       mergeEmotionCounts(rows.map((r) => r.sentimentCounts)),
     ),
     expressivenessPct: expressive.expressivenessPct,
-    // Same rounding as the dashboard donut, so the two never differ by 1.
+    // Same rounding as the dashboard donut so the two match.
     topEmotion: top
       ? {
           label: top.label,
@@ -66,7 +64,6 @@ function summarize(rows: SessionTallyRow[]): PeriodStats {
   };
 }
 
-// Oldest quarter first. Sessions are placed by their session date.
 export async function buildQuarterlyReport(
   now = new Date(),
 ): Promise<QuarterSummary[]> {
@@ -136,11 +133,7 @@ const METRICS: Metric[] = [
   },
 ];
 
-// The comparison table shared by the Reports page and its PDF.
-// Counts (sessions, lines) always show, 0 included, but get no change in the
-// current quarter: it is still partial, so a drop would only mean "not over
-// yet". Shares need lines: a quarter without any shows "—" and is never
-// compared.
+// The current quarter isn't over yet, so its counts get no change figure.
 export function reportTable(report: QuarterSummary[]): ReportRow[] {
   const last = report.length - 1;
   const rows = METRICS.map(({ metric, value, format, unit }) => ({
@@ -176,7 +169,6 @@ export function reportTable(report: QuarterSummary[]): ReportRow[] {
   return rows;
 }
 
-// One sentence comparing the current quarter with the one before it.
 export function reportHeadline(report: QuarterSummary[]): string {
   const current = report.at(-1);
   const previous = report.at(-2);
@@ -199,7 +191,6 @@ export type QuarterlyReportView = {
   headline: string;
 };
 
-// Everything the Reports page and its PDF show.
 export async function buildQuarterlyReportView(
   now = new Date(),
 ): Promise<QuarterlyReportView> {
@@ -217,12 +208,9 @@ export async function buildQuarterlyReportView(
 
 export type MonthComparison = {
   previous: PeriodStats & { label: string };
-  // The current month, still in progress.
   current: PeriodStats & { label: string };
 };
 
-// HR Manager dashboard: this month so far against last month, optionally for
-// one session type (the dashboard's type filter).
 export async function buildMonthComparison(
   sessionType?: string,
   now = new Date(),

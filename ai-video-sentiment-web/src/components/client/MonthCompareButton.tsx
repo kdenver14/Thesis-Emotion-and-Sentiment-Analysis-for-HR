@@ -7,12 +7,10 @@ import type { MonthComparison, PeriodStats } from "~/server/services/reports";
 import type { MonthCompareDatum } from "~/components/client/charts/MonthCompareChart";
 import { SESSION_TYPE_LABELS } from "~/types/analysis";
 
-// Two grays, told apart by lightness (the UI is monochrome); the legend and
-// the value on every bar carry identity too, never the shade alone.
+// The legend and bar labels tell the months apart too, not just the shade.
 const PREVIOUS_FILL = "#9ca3af";
 const CURRENT_FILL = "#1f2937";
 
-// The bar chart's code loads only when the dialog opens.
 const MonthCompareChart = dynamic(
   () =>
     import("~/components/client/charts/MonthCompareChart").then(
@@ -43,7 +41,6 @@ function plural(n: number, word: string): string {
   return `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 }
 
-// "12 sessions, 3,040 lines": the line count shows how much a share rests on.
 function sizeText(s: PeriodStats): string {
   return `${plural(s.sessionCount, "session")}, ${plural(s.lineCount, "line")}`;
 }
@@ -61,14 +58,11 @@ function Swatch({ color, label }: { color: string; label: string }) {
   );
 }
 
-// HR Manager's dashboard button: this month so far against last month, as a
-// graph. The HR Director gets the full quarterly table on the Reports tab.
 export function MonthCompareButton({
   data,
   typeFilter,
 }: {
   data: MonthComparison;
-  // The dashboard's session type filter, which the figures follow.
   typeFilter?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -85,12 +79,10 @@ export function MonthCompareButton({
 
   useEffect(() => {
     if (!open) return;
-    // The trigger stays mounted, so the node read now is the one to refocus.
     const trigger = triggerRef.current;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
-      // Close is the only control inside, so Tab stays on it rather than
-      // reaching the page behind the backdrop.
+      // Close is the only control, so keep Tab on it.
       if (e.key === "Tab") e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
@@ -98,7 +90,6 @@ export function MonthCompareButton({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
-      // Back to the button that opened the dialog.
       trigger?.focus();
     };
   }, [open]);
@@ -170,7 +161,6 @@ export function MonthCompareButton({
                     currentFill={CURRENT_FILL}
                   />
                 </div>
-                {/* The same numbers for screen readers. */}
                 <table className="sr-only">
                   <caption>Share of lines, last month and this month</caption>
                   <thead>

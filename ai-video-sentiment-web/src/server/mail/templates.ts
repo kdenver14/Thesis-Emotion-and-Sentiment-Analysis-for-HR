@@ -15,8 +15,6 @@ interface WelcomeEmailInput extends LinkEmailInput {
 
 const BRAND = "Blastasia HR";
 
-// Pure renderers (no IO). Monochrome inline styles only: the design system
-// uses no colored accents, so emails stay grayscale to match. No em dashes.
 function shell(
   heading: string,
   body: string,
@@ -35,8 +33,6 @@ function shell(
   ].join("");
 }
 
-// Sent when an admin creates the account: the verify link plus a one-time
-// temporary password, which the user must replace at first sign-in.
 export function welcomeTemplate({
   name,
   url,

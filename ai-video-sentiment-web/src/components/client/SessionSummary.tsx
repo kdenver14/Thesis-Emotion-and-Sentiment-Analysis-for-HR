@@ -3,19 +3,14 @@ import { BreakdownDonutLazy } from "~/components/client/charts/BreakdownDonutLaz
 import type { DonutSlice } from "~/components/client/charts/BreakdownDonut";
 
 interface SessionSummaryProps {
-  // "Session Summary" on a session; the employee page reuses the card.
   title?: string;
-  // Integer percents that sum to 100.
   sentiment: { positive: number; neutral: number; negative: number };
   sentimentDescription: string;
-  // Share of each emotion among the non-neutral utterances, largest first.
   emotionSlices: DonutSlice[];
-  // Shown when there are emotion slices; otherwise a generic line.
   emotionsDescription: string;
   peakCount?: number;
   peakTimes?: string[];
-  // The session page's own URL. When set, each legend label links to it with
-  // ?sentiment= or ?emotion= so the transcript below shows those lines.
+  // When set, legend labels link to ?sentiment= or ?emotion= on this page.
   filterPath?: string;
 }
 
@@ -33,8 +28,6 @@ function filterLinks(
   );
 }
 
-// Two halves with the same anatomy (title, one-line description, donut with
-// legend), so headings, charts and legends line up across the card.
 export function SessionSummary({
   title = "Session Summary",
   sentiment,
@@ -45,7 +38,6 @@ export function SessionSummary({
   peakTimes = [],
   filterPath,
 }: SessionSummaryProps) {
-  // Fixed positive/neutral/negative order; the donut centers the largest.
   const sentimentSlices: DonutSlice[] = [
     { label: "positive", value: sentiment.positive },
     { label: "neutral", value: sentiment.neutral },
@@ -134,7 +126,6 @@ function Half({
         <h4 className="text-sm font-medium text-gray-800">{title}</h4>
         <p className="text-xs text-gray-500">{description}</p>
       </div>
-      {/* Donut beside its legend; stacked on phones, where both don't fit. */}
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
         {children}
       </div>

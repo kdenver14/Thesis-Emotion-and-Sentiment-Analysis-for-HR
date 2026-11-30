@@ -43,15 +43,10 @@ model User {
     password         String
     role             String            @default("STAFF")
     createdAt        DateTime?
-    // Set when an admin creates the account with an emailed temporary
-    // password; every app page sends the user to /set-password until they
-    // choose their own (any password change or reset clears it).
+    // Still on the emailed temporary password.
     mustChangePassword Boolean         @default(false)
-    // Archived accounts cannot sign in and any open session ends on its next
-    // request; their sessions and employees stay. Restore clears it.
     archivedAt       DateTime?
-    // Login cookies issued before this moment are dead (set on archive), so
-    // restoring an account never revives an old or stolen cookie.
+    // Cookies issued before this are dead, so a restore can't revive one.
     sessionsRevokedAt DateTime?
     accounts         Account[]
     sessions         Session[]
@@ -64,19 +59,13 @@ model VerificationToken {
     identifier String
     token      String   @unique
     expires    DateTime
-    // Failed-attempt counter for short numeric step-up codes (pwchange).
-    // Link tokens (verify/reset) never read it. NextAuth PrismaAdapter only
-    // touches identifier/token/expires, so this additive column is inert there.
+    // Failed tries on a numeric code. Link tokens don't use it.
     attempts   Int      @default(0)
 
     @@unique([identifier, token])
 }
 
-// "Remember me" devices that may skip the emailed login code. The cookie
-// holds only a random secret; its SHA-256 hash is stored here and bound to
-// userId + expiry so the cookie alone is not authoritative and a leaked DB
-// row is not a usable credential. Cascade-deleted with the user; bulk-revoked
-// on password change / reset.
+// "Remember me" devices. Only a hash of the cookie secret is stored.
 model TrustedDevice {
     id         String   @id @default(cuid())
     userId     String
@@ -123,14 +112,10 @@ model AnalysisSession {
     topSentiment         String                @default("")
     summary              String                @default("")
     durationSecs         Float?
-    // Per-line figures written with the result (computeSessionTallies) so
-    // lists and totals never re-read every utterance: emotionCounts and
-    // sentimentCounts (JSON tallies, first-seen order), utteranceCount, plus
-    // topSentiment and summary. Anything that adds or removes utterances must
-    // refresh them (scripts/backfill-session-tallies.ts recomputes all).
+    // emotionCounts, sentimentCounts, utteranceCount, topSentiment and summary
+    // are stored tallies so lists never load utterances. Refresh them whenever
+    // utterances change (computeSessionTallies).
     emotionCounts        String                @default("{}")
-    // Same idea for each line's main sentiment; every sentiment % is the
-    // share of lines built from this.
     sentimentCounts      String                @default("{}")
     utteranceCount       Int                   @default(0)
     status               String                @default("PROCESSING")
@@ -141,11 +126,7 @@ model AnalysisSession {
     participants         SessionParticipant[]
 }
 
-// Meeting sessions only: declared employee participants. `speakerLabel`
-// is null at upload (no diarized labels yet) and bound post-inference to
-// a detected speaker. Single-employee session types use
-// AnalysisSession.employeeId / employeeSpeakerId instead and never touch
-// this table.
+// Meetings only. speakerLabel is null until bound to a detected speaker.
 model SessionParticipant {
     id           String          @id @default(cuid())
     sessionId    String
@@ -167,12 +148,9 @@ model OnboardingCandidate {
     position  String?
     email     String?
     phone     String?
-    // Set once the candidate is promoted to an Employee from the session
-    // page. Bare id (no FK relation), mirroring AnalysisSession.employeeSpeakerId;
-    // employees soft-delete so this never dangles in practice.
+    // Bare id, no FK.
     promotedEmployeeId String?
-    // Set when HR marks the candidate as rejected. The interview session is
-    // auto-deleted REJECTED_CANDIDATE_RETENTION_MONTHS after this timestamp.
+    // The interview is deleted REJECTED_CANDIDATE_RETENTION_MONTHS after this.
     rejectedAt DateTime?
     createdAt DateTime        @default(now())
 }
@@ -188,20 +166,14 @@ model Utterance {
     emotions   String
     sentiments String
 
-    // Every read is per session; without this each one scans all utterances.
     @@index([sessionId])
 }
 
-// Append-only admin action trail. No FK relations: actor and target are
-// snapshotted by id + name at write time so a record outlives the user it
-// references (compliance: logs must survive subject deletion). Mirrors the
-// bare-id convention of AnalysisSession.employeeSpeakerId /
-// OnboardingCandidate.promotedEmployeeId.
+// Append-only. No FKs: names are snapshotted so a record outlives the user.
 model AuditLog {
     id         String   @id @default(cuid())
     actorId    String
     actorName  String
-    // Role snapshot at the time of the action (STAFF/MANAGER/DIRECTOR).
     actorRole  String?
     action     String
     targetType String

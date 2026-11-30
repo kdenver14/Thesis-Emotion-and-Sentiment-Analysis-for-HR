@@ -32,8 +32,7 @@ export function MonthCompareChart({
 }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      {/* Hidden from screen readers (a table carries the numbers), so the
-          chart must not take keyboard focus either. */}
+      {/* Hidden from screen readers (the table has the numbers), so no focus either. */}
       <BarChart
         accessibilityLayer={false}
         data={data}

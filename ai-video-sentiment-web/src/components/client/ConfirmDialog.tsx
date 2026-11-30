@@ -15,17 +15,13 @@ import { usePathname } from "next/navigation";
 
 interface ConfirmOptions {
   message: string;
-  // Named for what the button does ("Delete", "Archive"), never just "OK".
   confirmLabel: string;
-  // Red outline for actions that remove or hide something.
   destructive?: boolean;
 }
 
 interface ConfirmApi {
-  // Resolves true only when the action button is clicked; Cancel, Escape
-  // and a click outside the card all resolve false.
+  // True only when the action button is clicked.
   confirm: (options: ConfirmOptions) => Promise<boolean>;
-  // A message with a single OK button, in place of the browser's alert().
   notify: (message: string) => Promise<void>;
 }
 
@@ -33,30 +29,25 @@ type Shown = ConfirmOptions & { notice: boolean };
 
 const ConfirmContext = createContext<ConfirmApi | null>(null);
 
-// Gray, not the browser's blue: the UI is monochrome.
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2";
 const destructiveButton = `rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 ${focusRing}`;
 const primaryButton = `rounded-md bg-gray-800 px-3 py-1.5 text-sm text-white hover:bg-gray-700 ${focusRing}`;
 const neutralButton = `rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 ${focusRing}`;
 
-// In-app replacement for the browser's confirm() and alert() pop-ups. Built
-// on <dialog> with showModal(), which gives the dimmed backdrop, Escape to
-// cancel and keyboard focus kept inside the card.
+// Replaces the browser's confirm() and alert(). <dialog> gives us the backdrop, Escape and focus trap.
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const resolveRef = useRef<((ok: boolean) => void) | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
-  // Set when answer() closes the dialog: its close event fires later, maybe
-  // after a new question has opened, and must not answer that one.
+  // The close event can fire after a new question opened, so it must not answer that one.
   const closingRef = useRef(false);
   const messageId = useId();
   const pathname = usePathname();
 
   const show = useCallback((next: Shown) => {
-    // A newer question replaces one left unanswered: the old one is a no.
     resolveRef.current?.(false);
     setShown(next);
     return new Promise<boolean>((resolve) => {
@@ -77,7 +68,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     const dialog = dialogRef.current;
     if (!shown || !dialog) return;
     if (!dialog.open) dialog.showModal();
-    // Cancel first, so Enter on a destructive question does nothing harmful.
+    // Focus Cancel first so Enter can't confirm something destructive.
     (cancelRef.current ?? actionRef.current)?.focus();
   }, [shown]);
 
@@ -92,7 +83,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  // A question belongs to its page: going Back or elsewhere answers no.
+  // Leaving the page answers no.
   useEffect(() => {
     if (dialogRef.current?.open) answer(false);
   }, [pathname, answer]);
@@ -109,12 +100,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             closingRef.current = false;
             return;
           }
-          // Closed without an answer (Escape): that is a no.
           resolveRef.current?.(false);
           resolveRef.current = null;
           setShown(null);
         }}
-        // Only the backdrop targets the <dialog> itself; the card fills it.
+        // Only a backdrop click targets the <dialog> itself.
         onClick={(e) => {
           if (e.target === e.currentTarget) answer(false);
         }}

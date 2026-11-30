@@ -15,8 +15,6 @@ const inputClass =
 const selectClass =
   "w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm focus:border-gray-400 focus:outline-none";
 
-// Shown by the page once the modal closes. The temporary password is never
-// shown here: it goes only to the new user's inbox.
 export type CreatedNotice = { text: string; warning: boolean };
 
 export function CreateUserForm({
@@ -81,7 +79,7 @@ export function CreateUserForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             onKeyDown={(e) => {
-              // First Tab completes the address; the next Tab moves on as usual.
+              // First Tab completes the address, the next one moves on.
               if (e.key !== "Tab" || e.shiftKey) return;
               const completed = completeDemoEmail(email, name);
               if (completed) {

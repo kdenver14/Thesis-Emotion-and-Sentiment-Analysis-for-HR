@@ -6,7 +6,7 @@ import { FiArchive, FiRotateCcw } from "react-icons/fi";
 import { archiveEmployee, restoreEmployee } from "~/actions/employees";
 import { InlineConfirm } from "~/components/client/InlineConfirm";
 
-// Archive asks first; Restore does not, since it only undoes an archive.
+// Restore doesn't ask, it only undoes an archive.
 export function ArchiveEmployeeButton({
   employeeId,
   archived,

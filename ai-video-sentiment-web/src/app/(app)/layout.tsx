@@ -10,11 +10,9 @@ export default async function AppLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  // No session here despite a login cookie: the account was archived or
-  // removed (the jwt callback ended it).
+  // A cookie but no session means the account was archived or removed.
   if (!session?.user?.id) redirect("/login");
-  // Read from the database on every page, not the login token: an account
-  // created with a temporary password must set its own before anything else.
+  // Checked against the database on every page, not the token.
   if (await getMustChangePassword(session.user.id)) {
     redirect("/set-password");
   }

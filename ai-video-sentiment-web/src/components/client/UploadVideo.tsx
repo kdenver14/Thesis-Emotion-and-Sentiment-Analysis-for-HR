@@ -20,8 +20,7 @@ const INPUT_ID = "video-upload";
 const BYTES_PER_MB = 1024 * 1024;
 const SECONDS_PER_MINUTE = 60;
 
-// Direct-to-R2 upload: the video never passes through Next (a 30-min HR
-// video would OOM the server).
+// Straight to R2, the video never goes through Next.
 function putVideo(url: string, file: File, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new Error("Upload cancelled"));
@@ -40,9 +39,6 @@ function putVideo(url: string, file: File, signal: AbortSignal): Promise<void> {
   });
 }
 
-// Runs after the user has been sent to the session page. It keeps going
-// during in-app navigation (same tab), and that page shows the state and
-// the Cancel button, which can stop it through uploadRegistry.
 async function sendInBackground(sessionId: string, uploadUrl: string, file: File): Promise<void> {
   const controller = new AbortController();
   trackUpload(sessionId, controller);
@@ -51,9 +47,8 @@ async function sendInBackground(sessionId: string, uploadUrl: string, file: File
     const started = await triggerInference(sessionId);
     if ("error" in started) throw new Error(started.error);
   } catch (err) {
-    if (controller.signal.aborted) return; // cancelled: the session page cleaned up
+    if (controller.signal.aborted) return; // cancelled from the session page
     console.error(`Upload for ${sessionId} failed`, err);
-    // Flip the session to FAILED so its page stops showing "Uploading...".
     await reportUploadFailed(sessionId).catch((e: unknown) =>
       console.error(`Could not report the failed upload for ${sessionId}`, e),
     );
@@ -68,8 +63,6 @@ function formatDuration(seconds: number): string {
   return `${Math.floor(total / SECONDS_PER_MINUTE)}:${s}`;
 }
 
-// Step between choosing a file and uploading it, so a mis-click on the wrong
-// video costs nothing: the user sees and can play what they picked.
 function VideoConfirmCard({
   picked,
   metadata,
@@ -84,7 +77,7 @@ function VideoConfirmCard({
   onUpload: () => void;
 }) {
   const [duration, setDuration] = useState<number | null>(null);
-  // Browsers cannot play .avi and some .mov codecs; the upload still works.
+  // Browsers can't play .avi and some .mov codecs, the upload still works.
   const [unplayable, setUnplayable] = useState(false);
   const length = unplayable ? "Unknown" : duration === null ? "..." : formatDuration(duration);
   const details: [string, string][] = [
@@ -97,7 +90,6 @@ function VideoConfirmCard({
 
   return (
     <div className="flex flex-col gap-5 rounded-xl border border-gray-200 p-4 sm:flex-row">
-      {/* self-start keeps 16:9; stretching to the details' height distorts it. */}
       <div className="aspect-video w-full flex-shrink-0 self-start overflow-hidden rounded-lg bg-black sm:w-72">
         {unplayable ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-gray-50 text-gray-400">
@@ -106,7 +98,7 @@ function VideoConfirmCard({
           </div>
         ) : (
           <video
-            // #t=0.1 makes the browser draw a real first frame, not a black box.
+            // Makes the browser draw a real first frame instead of black.
             src={`${picked.url}#t=0.1`}
             controls
             preload="metadata"
@@ -118,7 +110,6 @@ function VideoConfirmCard({
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
-        {/* Values sit right after their labels, not at the far edge. */}
         <dl className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
           {details.map(([label, value]) => (
             <div key={label} className="contents">
@@ -157,13 +148,11 @@ function VideoConfirmCard({
 
 function UploadVideo({ metadata, disabled = false }: UploadVideoProps) {
   const router = useRouter();
-  // The chosen File is part of the draft, so it survives a visit to another tab.
   const [file, setFile] = useDraft<File | null>("upload.file", null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Preview URL per mount; revoked when the pick changes and on unmount. The
-  // background upload sends the File itself, so revoking never stops it.
+  // The upload sends the File itself, so revoking the URL doesn't stop it.
   const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => {
     if (url) URL.revokeObjectURL(url);
@@ -175,8 +164,6 @@ function UploadVideo({ metadata, disabled = false }: UploadVideoProps) {
     setFile(next);
   };
 
-  // Creates the session, sends the user to its page right away, then
-  // uploads and starts the analysis in the background.
   const handleUpload = async () => {
     if (!file) return;
     setError(null);
@@ -188,7 +175,7 @@ function UploadVideo({ metadata, disabled = false }: UploadVideoProps) {
       setStarting(false);
       return;
     }
-    clearDraft(); // the next upload starts from an empty form
+    clearDraft();
     router.push(`/dashboard/${created.sessionId}`);
     await sendInBackground(created.sessionId, created.uploadUrl, file);
   };
@@ -197,21 +184,20 @@ function UploadVideo({ metadata, disabled = false }: UploadVideoProps) {
     <div className="flex w-full flex-col gap-2">
       <input
         type="file"
-        // Extensions first: every browser maps them; video/mov and video/avi
-        // are not real MIME types and could hide .mov/.avi in the picker.
+        // Extensions first: video/mov and video/avi aren't real MIME types.
         accept=".mp4,.mov,.avi,video/mp4,video/quicktime,video/x-msvideo"
         className="hidden"
         disabled={starting}
         onChange={(e) => {
           const file = e.target.files?.[0];
-          e.target.value = ""; // picking the same file again still fires onChange
+          e.target.value = ""; // so picking the same file again still fires onChange
           if (file) choose(file);
         }}
         id={INPUT_ID}
       />
       {picked ? (
         <VideoConfirmCard
-          key={picked.url} // fresh length/preview state for each new pick
+          key={picked.url}
           picked={picked}
           metadata={metadata}
           disabled={disabled}
@@ -230,7 +216,6 @@ function UploadVideo({ metadata, disabled = false }: UploadVideoProps) {
           </p>
         </label>
       )}
-      {/* With a video picked, the card shows this hint beside its button. */}
       {disabled && !picked && (
         <p className="text-center text-xs text-gray-400">
           Complete required fields above to upload.

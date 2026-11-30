@@ -41,8 +41,6 @@ export default function Navigation({
       ? [{ href: "/upload", label: "Upload", icon: FiUpload }]
       : []),
     ...BASE_NAV,
-    // The quarterly report is the HR Director's alone; Managers compare
-    // months from the dashboard instead.
     ...(userRole === "DIRECTOR"
       ? [{ href: "/reports", label: "Reports", icon: FiBarChart2 }]
       : []),
@@ -65,7 +63,6 @@ export default function Navigation({
                 <Link
                   key={href}
                   href={href}
-                  // Icons only below 1024px, where the labels would wrap.
                   aria-label={label}
                   aria-current={isActive ? "page" : undefined}
                   title={label}
@@ -84,8 +81,6 @@ export default function Navigation({
         </div>
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 sm:flex">
-            {/* The email cannot be edited, so it always tells which account is
-              signed in, even after a name change. */}
             <div className="flex min-w-0 flex-col items-end">
               {userRole === "MANAGER" ? (
                 <EditableName initialName={userName ?? ""} />
@@ -108,9 +103,7 @@ export default function Navigation({
           <SignOutButton />
         </div>
       </nav>
-      {/* Phones: the nav row has no room, so the signed-in account gets its own
-        line. Wrapped, never truncated: every demo email shares the same
-        prefix, so cutting it would hide the part that tells accounts apart. */}
+      {/* Wrap, don't truncate. Demo emails share a prefix. */}
       <div className="flex flex-col border-b border-gray-200 px-6 py-2 sm:hidden">
         <span className="text-xs font-medium text-gray-700">
           {userName ?? "—"}

@@ -18,15 +18,13 @@ export const sessionMetadataSchema = z.object({
     ),
   sessionType: z.enum(SESSION_TYPES),
   employeeId: z.string().max(64).optional(),
-  // Must be a parseable date; otherwise `new Date(...)` yields an
-  // Invalid Date that Prisma would reject on write.
   sessionDate: z
     .string()
     .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid session date")
-    // A recording already happened: today (Manila) is the latest day allowed.
+    // A recording already happened, so today (Manila) is the latest allowed.
     .refine((v) => {
       const d = new Date(v);
-      // Day keys compare as text, which only holds for 4-digit years.
+      // Day keys compare as text, fine for 4-digit years.
       return (
         Number.isNaN(d.getTime()) ||
         (d.getUTCFullYear() < MAX_YEAR && dayKey(d) <= dayKey(new Date()))
@@ -36,9 +34,6 @@ export const sessionMetadataSchema = z.object({
   interviewerName: z.string().max(200).optional(),
 });
 
-// Validates the client-supplied filter object passed to getSessions.
-// Prisma parameterizes, so this is correctness (no garbage sessionType)
-// not SQLi. Dates arrive as Date objects from server callers.
 export const sessionFiltersSchema = z.object({
   employeeId: z.string().max(64).optional(),
   sessionType: z.enum(SESSION_TYPES).optional(),
@@ -46,16 +41,13 @@ export const sessionFiltersSchema = z.object({
   to: z.date().optional(),
 });
 
-// Bulk delete: cap the array so a hostile caller cannot submit an
-// unbounded id list (mass-delete / giant IN query).
+// Capped so nobody can send a huge id list.
 export const sessionIdsSchema = z
   .array(z.string().min(1).max(64))
   .min(1)
   .max(100);
 
-// Meeting upload: declared employee participants. Min 2 (a meeting),
-// capped so a hostile caller cannot create unbounded join rows, deduped
-// so one employee cannot be declared twice.
+// At least 2 for a meeting, capped and deduped.
 const MAX_MEETING_PARTICIPANTS = 20;
 export const meetingParticipantsSchema = z
   .array(z.string().min(1).max(64))
@@ -66,8 +58,6 @@ export const meetingParticipantsSchema = z
   )
   .refine((ids) => new Set(ids).size === ids.length, "Duplicate participant");
 
-// Post-inference: bind one declared participant to a detected speaker
-// label (or null to unbind).
 export const speakerBindingSchema = z.object({
   employeeId: z.string().min(1).max(64),
   speakerLabel: z.string().min(1).max(200).nullable(),

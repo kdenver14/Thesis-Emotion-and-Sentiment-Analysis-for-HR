@@ -2,8 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Edge adds its own show-password eye. Hidden only on fields that have their
-   own (class "own-reveal"); other password fields keep Edge's. */
+/* Hide Edge's password eye only on fields that draw their own. */
 input.own-reveal::-ms-reveal {
   display: none;
 }

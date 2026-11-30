@@ -25,9 +25,6 @@ const emailSchema = z.string().trim().toLowerCase().email();
 const ARCHIVED_MESSAGE =
   "This account is archived. Ask an HR Manager to restore it.";
 
-// Status the /login client routes on. "invalid" stays generic (parity with
-// the existing signIn() "Invalid email or password" copy); "unverified"
-// keeps the existing resend-verification UX path.
 export type LoginStep =
   | "code_sent"
   | "trusted"
@@ -35,11 +32,7 @@ export type LoginStep =
   | "invalid"
   | "error";
 
-// Step 1 of login 2FA. Re-validates credentials at the boundary (this is a
-// public RPC, not just a UX helper), then decides the next client step:
-// already-trusted device, emailed code, unverified account, or generic
-// rejection. authorize() still enforces every one of these server-side; this
-// only drives the UI and triggers the code email.
+// authorize() checks all of this again. This only drives the login UI and sends the code.
 export async function requestLoginCode(
   email: string,
   password: string,
@@ -60,7 +53,7 @@ export async function requestLoginCode(
   if (!user?.password || !(await bcrypt.compare(password, user.password))) {
     return { step: "invalid" };
   }
-  // After the password check, so this reveals nothing to a stranger.
+  // After the password check, so it tells a stranger nothing.
   if (user.archivedAt) return { step: "error", error: ARCHIVED_MESSAGE };
   if (!user.emailVerified) return { step: "unverified" };
 
@@ -73,10 +66,7 @@ export async function requestLoginCode(
   return sent.ok ? { step: "code_sent" } : { step: "error", error: sent.error };
 }
 
-// Step 2 of login 2FA. Re-validates credentials again (the code is not the
-// only gate), checks the emailed code, and on success mints a single-use
-// 90s proof for signIn(). "Remember me" additionally persists a 30-day
-// trusted-device record + cookie so future logins skip the code.
+// Re-checks the password on purpose: the code is not the only gate.
 export async function verifyLoginCode(
   email: string,
   password: string,
@@ -98,8 +88,7 @@ export async function verifyLoginCode(
     return { ok: false, error: "Invalid email or password" };
   }
 
-  // Reject malformed input before it burns one of the 5 attempts (stale
-  // autofill / buggy client must not self-DoS the user's quota).
+  // Don't let bad input burn one of the 5 attempts.
   if (!/^\d{6}$/.test(code)) return { ok: false, error: "Incorrect code." };
 
   const result = await verifyLoginCodeService(user.id, code);
@@ -131,8 +120,7 @@ export async function verifyLoginCode(
   return { ok: true, proof };
 }
 
-// Generic by contract: same response regardless of whether the account exists
-// or is already verified (no account enumeration).
+// Same response either way, so nobody can probe for accounts.
 export async function resendVerification(email: string): Promise<void> {
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return;
@@ -146,8 +134,7 @@ export async function resendVerification(email: string): Promise<void> {
   try {
     await sendVerificationEmail(user.id);
   } catch {
-    // Swallowed on purpose: rate-limit / transient send failures must not
-    // change the response (enumeration + UX). User can retry shortly.
+    // Swallowed on purpose so the response never changes. The user can just retry.
   }
 }
 
@@ -157,7 +144,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   try {
     await requestPasswordResetService(parsed.data);
   } catch {
-    // Generic by contract; see resendVerification.
+    // Generic on purpose, like resendVerification.
   }
 }
 

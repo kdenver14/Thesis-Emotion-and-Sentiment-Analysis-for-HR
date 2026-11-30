@@ -1,9 +1,6 @@
 import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 
-// One icon + value pair in a page header's facts row (place inside a <dl>).
-// The icon stands in for a word label to keep the row light; it still names
-// the value on hover and for screen readers.
 export function Fact({
   icon: Icon,
   label,

@@ -78,7 +78,7 @@ export function ChangePasswordModal() {
       setError(result.error);
       return;
     }
-    // Stays until dismissed: an auto-close could be missed.
+    // Stays until dismissed so it can't be missed.
     setSuccess(true);
   };
 

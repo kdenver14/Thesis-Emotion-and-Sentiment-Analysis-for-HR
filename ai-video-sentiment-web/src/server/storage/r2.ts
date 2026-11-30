@@ -9,18 +9,12 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "~/env";
 
-// R2 is S3-compatible. All persistence/IO for uploaded video lives here so
-// no other layer talks to the storage SDK directly.
-
-const PUT_URL_TTL = 600; // 10 min: client upload window
-// 1 h = the LIVE Modal timeout (3600s). Do not raise it on its own: a longer
-// link lets a timed-out job's retry re-run, time out again and never call
-// back, so the session hangs in PROCESSING instead of showing FAILED. Raise
-// to 25200 (7 h) only when the 3 h timeout in modal_app.py is deployed.
+const PUT_URL_TTL = 600; // seconds
+// Matches the live Modal timeout (3600s). Raise it to 25200 only once the 3 h
+// timeout in modal_app.py is deployed, or timed-out retries hang in PROCESSING.
 const GET_URL_TTL = 3600;
 
-// Optional env (main must boot without R2 configured). Fail loudly only when
-// the storage path is actually exercised.
+// R2 is optional so the app boots without it. Fail only when storage is actually used.
 function requireR2(): {
   accountId: string;
   accessKeyId: string;
@@ -94,8 +88,6 @@ export async function presignGetUrl(key: string): Promise<string> {
   );
 }
 
-// null = object absent. Used to reject orphaned/oversized uploads before
-// spawning inference (plan section 4b gaps 1 + 4).
 export async function headObject(
   key: string,
 ): Promise<{ size: number } | null> {

@@ -11,10 +11,7 @@ interface InlineConfirmProps {
   keepLabel: string;
   busyLabel: string;
   onConfirm: () => Promise<void>;
-  // A quiet trash icon instead of a labeled button, for page headers where
-  // deleting is the rarest action. `label` becomes its accessible name.
   iconOnly?: boolean;
-  // The icon-only button's icon (trash unless given).
   icon?: IconType;
 }
 
@@ -23,8 +20,7 @@ const destructiveButton =
 const neutralButton =
   "rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50";
 
-// Two-step destructive button: the first click only asks, the second acts.
-// Inline rather than a modal so the progress it interrupts stays visible.
+// First click asks, second click acts.
 export function InlineConfirm({
   label,
   question,

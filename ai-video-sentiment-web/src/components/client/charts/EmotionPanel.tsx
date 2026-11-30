@@ -11,9 +11,7 @@ import type {
 } from "~/types/analysis";
 import type { EmotionView } from "~/lib/sentiment";
 
-// Both charts pull in recharts, which dwarfs the rest of the dashboard
-// bundle. Loading them on demand keeps the initial payload small on slow
-// connections; the placeholders reserve the same height so nothing jumps.
+// recharts is most of the bundle, so load the charts on demand.
 const ChartSkeleton = ({ className }: { className?: string }) => (
   <div className={`animate-pulse rounded-lg bg-gray-50 ${className ?? ""}`} />
 );
@@ -42,15 +40,9 @@ interface Props {
   windows: readonly number[];
   initialDays: number;
   showTrend: boolean;
-  // Active ?type= filter from the dashboard URL. Passed to the trend chart
-  // so the chart's own window-pill refetches stay type-scoped. The chart is
-  // keyed on this value so a type change remounts it with the fresh `trend`
-  // prop (initial state would otherwise stick to the old data).
+  // The chart is keyed on this, so a type change remounts it with fresh data.
   sessionType?: string;
-  // Page-level actions (exports) rendered at the end of the control row, so
-  // the dashboard shows one toolbar instead of two stacked ones.
   actions?: ReactNode;
-  // Headline numbers, between the control row and the charts.
   summary?: ReactNode;
 }
 
@@ -68,10 +60,6 @@ export function EmotionPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Single control row for the whole page: the view switch sits on the
-          left, page actions (type filter, exports) on the right, so the
-          controls are not crowded into one corner. All share one height and
-          border treatment. */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="group"
@@ -104,8 +92,6 @@ export function EmotionPanel({
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={view}
-              // Centered in the card's height, which the taller trend chart
-              // beside it sets, so spare space is not all at the bottom.
               className="flex flex-1 flex-col justify-center"
               initial={{ opacity: 0, y: 20, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -125,8 +111,7 @@ export function EmotionPanel({
         {showTrend && (
           <div className="h-full">
             <EmotionTrendChart
-              // The line count is in the key too: when a session finishes and
-              // the dashboard refreshes itself, the chart takes the new data.
+              // Line count in the key so the chart picks up new data when a session finishes.
               key={`${sessionType ?? "all"}:${metrics.allEmotions.total}`}
               data={trend}
               windows={windows}

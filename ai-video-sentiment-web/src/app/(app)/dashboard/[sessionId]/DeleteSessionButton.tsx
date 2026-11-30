@@ -7,8 +7,6 @@ import { useConfirm } from "~/components/client/ConfirmDialog";
 
 interface DeleteSessionButtonProps {
   sessionId: string;
-  // Quiet trash icon for the session header, where delete is the rarest
-  // action. The failed-session view keeps the labeled button.
   iconOnly?: boolean;
 }
 

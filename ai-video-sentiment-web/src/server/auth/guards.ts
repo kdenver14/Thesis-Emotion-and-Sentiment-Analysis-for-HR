@@ -10,12 +10,7 @@ export async function currentUser(): Promise<AuthedUser | null> {
   return { id: session.user.id, role: session.user.role };
 }
 
-// Guard conventions, by call site:
-//  - require*()  -> throws on failure. Use in fire-and-forget mutations
-//    where a thrown error is the correct outcome and cannot be ignored.
-//  - get*OrError() -> returns a result union. Use in form-bound actions
-//    that render the error inline to the user.
-// Do not mix both within one action.
+// require*() throws, get*OrError() returns a result for forms. Don't mix them in one action.
 
 export async function requireManager(): Promise<AuthedUser> {
   const user = await currentUser();
@@ -30,10 +25,7 @@ export async function requireMutator(): Promise<AuthedUser> {
   return user;
 }
 
-// Row-ownership scope. STAFF see only their own rows; MANAGER/DIRECTOR
-// are unrestricted. Discriminated so the unauthenticated case can never
-// silently collapse into "see all" the way a `string | null | undefined`
-// return value can when a caller writes `userId ? scoped : unscoped`.
+// A union so a missing user can't accidentally read as "see everything".
 export type AccessScope =
   | { kind: "unauthenticated" }
   | { kind: "all" }
@@ -47,9 +39,6 @@ export async function getAccessScope(): Promise<AccessScope> {
     : { kind: "all" };
 }
 
-// Mutation-path scope: throws on unauthenticated (the unauth case must
-// not reach a repository), returns the repo-boundary userId (own id for
-// STAFF, null/unrestricted for MANAGER/DIRECTOR).
 export async function requireScopeUserId(): Promise<string | null> {
   const scope = await getAccessScope();
   if (scope.kind === "unauthenticated") throw new Error("Unauthorized");
@@ -65,8 +54,6 @@ export async function getManagerOrError(): Promise<
   return { ok: true, user };
 }
 
-// Result-union counterpart of requireMutator(), for form-bound actions that
-// render the error inline. DIRECTOR is view-only.
 export async function getMutatorOrError(): Promise<
   { ok: true; user: AuthedUser } | { ok: false; error: string }
 > {

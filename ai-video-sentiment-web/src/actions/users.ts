@@ -24,11 +24,8 @@ import { type Role } from "~/types/roles";
 import { passwordSchema, userNameSchema } from "~/schemas/auth";
 import { DEMO_EMAIL_MESSAGE, DEMO_EMAIL_PATTERN } from "~/lib/demoEmail";
 
-// Server actions are wire RPC: the TS arg type is erased at runtime, so
-// `role` MUST be runtime-validated or a caller can escalate to MANAGER.
-// 72 = bcrypt's hard input ceiling (bytes beyond are silently dropped).
 const MIN_PASSWORD = 8;
-const MAX_PASSWORD = 72; // bcrypt hard ceiling
+const MAX_PASSWORD = 72; // bcrypt ignores anything past 72 bytes
 
 function passwordError(pw: string): string | null {
   if (pw.length < MIN_PASSWORD)
@@ -50,12 +47,11 @@ const createUserSchema = z.object({
     .email("Invalid email")
     .max(254)
     .regex(DEMO_EMAIL_PATTERN, DEMO_EMAIL_MESSAGE),
+  // Checked at runtime: the TS type is gone over the wire, so a caller could send MANAGER.
   role: z.enum(["STAFF", "DIRECTOR"]),
 });
 
-// Temporary password for a new account, emailed to the user and never shown
-// to the admin. No look-alike characters (0/O, 1/l/I), so it is easy to type
-// from the email; 12 of 56 symbols is about 70 bits.
+// No look-alike characters, so it's easy to type from the email.
 const TEMP_PASSWORD_ALPHABET =
   "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
 const TEMP_PASSWORD_LENGTH = 12;
@@ -72,7 +68,6 @@ export type UserRow = {
   email: string | null;
   role: Role;
   createdAt: Date | null;
-  // Sessions this user uploaded, any status: the dashboard's "Handled by".
   sessionsHandled: number;
   archived: boolean;
 };
@@ -142,15 +137,11 @@ export async function createUser(data: {
     targetName: email,
   });
 
-  // Best-effort: a mail failure must not roll back an already-created
-  // account. The temporary password is then lost on purpose (never shown to
-  // the admin), so the user recovers through the login page links.
+  // A mail failure shouldn't undo the account. The user can recover with Forgot password.
   try {
     await sendVerificationEmail(created.id, tempPassword);
   } catch (err) {
     console.warn("createUser: welcome email failed", err);
-    // Forgot password works for unverified accounts; signing in with the new
-    // password then offers a fresh verification email.
     return {
       warning:
         "Account created, but the email with the temporary password failed to send. Ask the user to use 'Forgot password' on the sign-in page.",
@@ -159,9 +150,7 @@ export async function createUser(data: {
   return {};
 }
 
-// First sign-in after an admin created the account: replace the emailed
-// temporary password with the user's own. The sign-in itself already passed
-// the emailed 2FA code, so no extra code is asked here.
+// Sign-in already passed the emailed code, so no second code here.
 export async function setOwnPassword(
   newPassword: string,
 ): Promise<{ error?: string }> {
@@ -191,7 +180,6 @@ export async function setOwnPassword(
       mustChangePassword: false,
     },
   });
-  // Same rule as every other password change: evict remembered devices.
   await revokeAllForUser(userId);
   await recordAudit({
     actorId: userId,
@@ -206,9 +194,6 @@ export async function setOwnPassword(
 
 type ActionResult = { error?: string };
 
-// Archiving replaces deleting: the account can no longer sign in (any open
-// session ends on its next request), while its sessions, the employees it
-// added and every "Handled by" name stay. Restore undoes it.
 export async function archiveUser(userId: string): Promise<ActionResult> {
   const guard = await getManagerOrError();
   if (!guard.ok) return { error: guard.error };
@@ -218,13 +203,13 @@ export async function archiveUser(userId: string): Promise<ActionResult> {
   const target = await getUserAdminView(userId);
   if (!target) return { error: "User not found" };
   if (target.archived) return { error: "Account is already archived" };
-  // Server actions are public RPC; hiding the menu item is not enforcement.
+  // Hiding the menu item isn't enough, actions are public.
   if (target.role === "MANAGER") {
     return { error: "HR Manager accounts cannot be archived here" };
   }
 
   await archiveUserRecord(userId);
-  // A remembered device must not skip the code if the account is restored.
+  // So a remembered device can't skip the code after a restore.
   await revokeAllForUser(userId);
   await recordAudit({
     actorId: guard.user.id,
@@ -258,9 +243,6 @@ export async function restoreUser(userId: string): Promise<ActionResult> {
   return {};
 }
 
-// Step 1: re-check the current password, then email a 6-digit step-up code.
-// Verifying the current password here means a hijacked session cannot spam
-// codes and the user's identity is confirmed before any mail is sent.
 export async function requestPasswordChangeCode(
   currentPassword: string,
   newPassword: string,
@@ -273,8 +255,7 @@ export async function requestPasswordChangeCode(
 
   const isValid = await bcrypt.compare(currentPassword, user.password);
   if (!isValid) return { error: "Current password is incorrect" };
-  // Before the email, not after the code: a password that will be refused
-  // must not cost the user a code first. updateCurrentUserPassword re-checks.
+  // Check before sending the code so a rejected password doesn't cost one.
   const parsedNew = passwordSchema.safeParse(newPassword);
   if (!parsedNew.success)
     return { error: parsedNew.error.issues[0]?.message ?? "Invalid password" };
@@ -285,8 +266,7 @@ export async function requestPasswordChangeCode(
   return result.ok ? {} : { error: result.error };
 }
 
-// Step 2: re-validate everything server-side (the step-up code is not the only
-// gate) and apply the new password.
+// Re-checks the current password on purpose: the code is not the only gate.
 export async function updateCurrentUserPassword(
   currentPassword: string,
   newPassword: string,
@@ -305,8 +285,7 @@ export async function updateCurrentUserPassword(
   const isValid = await bcrypt.compare(currentPassword, user.password);
   if (!isValid) return { error: "Current password is incorrect" };
 
-  // Reject malformed input before it burns one of the 5 attempts (stale
-  // autofill / buggy client must not self-DoS the user's quota).
+  // Don't let bad input burn one of the 5 attempts.
   if (!/^\d{6}$/.test(code)) return { error: "Incorrect code." };
 
   const codeResult = await verifyPasswordChangeCode(session.user.id, code);
@@ -326,8 +305,6 @@ export async function updateCurrentUserPassword(
     where: { id: session.user.id },
     data: { password: hashed, mustChangePassword: false },
   });
-  // Rotating the password evicts every remembered device so a stale trusted
-  // cookie cannot keep skipping 2FA after a credential change.
   await revokeAllForUser(session.user.id);
   await recordAudit({
     actorId: session.user.id,

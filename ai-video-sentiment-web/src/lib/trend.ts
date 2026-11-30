@@ -1,10 +1,5 @@
 import type { Role } from "~/types/roles";
 
-// Trend-window policy. Server-side authority — the action clamps the
-// client-supplied day count through resolveTrendDays before querying.
-//   MANAGER: 30-day only.
-//   DIRECTOR: 30-day or 90-day.
-//   STAFF:    no trend chart.
 export const TREND_WINDOWS: Record<Role, readonly number[]> = {
   MANAGER: [30],
   DIRECTOR: [30, 90],
@@ -24,9 +19,7 @@ export function hasTrendAccess(role: Role): boolean {
   return TREND_WINDOWS[role].length > 0;
 }
 
-// Coerce + validate. Any value not explicitly allowed for the role
-// collapses to the role's minimum window (never the requested value).
-// Returns null when the role has no trend access at all.
+// Anything not allowed falls back to the role's smallest window. null means no trend access.
 export function resolveTrendDays(
   role: Role,
   requested: unknown,

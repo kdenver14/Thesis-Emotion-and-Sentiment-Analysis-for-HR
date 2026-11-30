@@ -1,5 +1,4 @@
-// Case-insensitive literal search, shared by the transcript filter and its
-// highlighting so a line is shown exactly when something in it is marked.
+// Shared by the transcript filter and highlighting so they always agree.
 
 const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
 
@@ -11,7 +10,7 @@ export function containsTerm(text: string, term: string): boolean {
   return term === "" || new RegExp(escapeTerm(term), "i").test(text);
 }
 
-// Splits text around every match of `term`; odd indexes are the matches.
+// Odd indexes are the matches.
 export function splitByTerm(text: string, term: string): string[] {
   if (term === "") return [text];
   return text.split(new RegExp(`(${escapeTerm(term)})`, "gi"));

@@ -28,7 +28,7 @@ import {
 import type { SessionMetadataInput } from "~/types/analysis";
 
 const ALLOWED_EXT = new Set([".mp4", ".mov", ".avi"]);
-const MAX_VIDEO_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB (plan-locked cap)
+const MAX_VIDEO_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
 const CANCEL_TIMEOUT_MS = 5000;
 const UPLOAD_FAILED_MESSAGE =
   "The video upload failed. Check your connection and upload it again.";
@@ -41,9 +41,7 @@ type CandidateData = {
   phone?: string;
 };
 
-// Server actions are public RPC: every field is re-validated here, not
-// trusted from the client. This is the same validation route.ts did, moved
-// in front of a direct-to-R2 upload (the bytes no longer pass through Next).
+// Server actions are public, so every field is checked again here.
 
 function parseMetadata(metadata: SessionMetadataInput) {
   return sessionMetadataSchema.safeParse({
@@ -66,7 +64,6 @@ async function resolveParticipants(
     return { error: parsed.error.issues[0]?.message ?? "Invalid participants" };
   }
   const ids = parsed.data;
-  // Employees are shared across roles, so any active employee may attend.
   const active = await findActiveEmployeeIds(ids);
   if (active.length !== ids.length) {
     return { error: "Unknown or archived participant" };
@@ -88,8 +85,6 @@ function resolveCandidate(
     data: {
       name: parsed.data.name,
       position: parsed.data.position,
-      // Schema allows "" (z.literal("")); normalize empty -> undefined so a
-      // blank candidate email is not stored as an empty string.
       email: parsed.data.email ? parsed.data.email : undefined,
       phone: parsed.data.phone,
     },
@@ -115,7 +110,6 @@ export async function createUpload(
 
   const metaParsed = parseMetadata(metadata);
   if (!metaParsed.success) {
-    // The date rule has its own wording; other failures stay generic.
     const futureDate = metaParsed.error.issues.some(
       (i) => i.message === FUTURE_DATE_MESSAGE,
     );
@@ -181,9 +175,7 @@ export async function createUpload(
   return { sessionId: created.id, uploadUrl };
 }
 
-// Called after the client confirms the R2 PUT finished. Verifies the object
-// really landed (presigned PUT cannot bound size; the client is untrusted),
-// flips UPLOADING -> PROCESSING, then asks Modal to start. Idempotent.
+// A presigned PUT can't cap the size, so check the object before starting.
 export async function triggerInference(
   sessionId: string,
 ): Promise<{ ok: true } | { error: string }> {
@@ -240,18 +232,14 @@ export async function triggerInference(
   return { ok: true };
 }
 
-// The upload runs in the browser after the user has left the upload page, so
-// the browser reports a failure here. The message is fixed server-side; the
-// client never supplies text that gets stored.
+// The browser reports this after the user has left the page. The message is fixed here, never taken from the client.
 export async function reportUploadFailed(sessionId: string): Promise<void> {
   const guard = await getMutatorOrError();
   if (!guard.ok) return;
   await failUploadingSession(sessionId, guard.user.id, UPLOAD_FAILED_MESSAGE);
 }
 
-// Best-effort: ask the analysis server to drop or stop the job. The local
-// server exposes /cancel next to /trigger. Modal has no such route, so there
-// the job runs to the end and its callback 404s because the session is gone.
+// Best effort. Only the local server has /cancel.
 async function requestInferenceCancel(sessionId: string): Promise<void> {
   if (!env.MODAL_TRIGGER_URL) return;
   try {
@@ -277,9 +265,7 @@ async function requestInferenceCancel(sessionId: string): Promise<void> {
   }
 }
 
-// Cancels an upload or a running analysis: deletes the session (only while
-// unfinished), stops the job, then purges the video. Session first, so a
-// result that lands mid-cancel finds no session and is dropped.
+// Delete the session first, so a result that lands mid-cancel gets dropped.
 export async function cancelSession(
   sessionId: string,
 ): Promise<{ ok: true } | { error: string }> {
@@ -295,7 +281,6 @@ export async function cancelSession(
   try {
     await deleteObject(cancelled.videoKey);
   } catch (err) {
-    // An orphaned object is harmless to users; the cancel itself succeeded.
     console.warn(`cancelSession: could not delete video for ${sessionId}`, err);
   }
   return { ok: true };

@@ -19,7 +19,7 @@ export function ResendForm({ defaultEmail }: { defaultEmail: string }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    // Always generic: never reveal whether the account exists or its state.
+    // Always generic, never say whether the account exists.
     await resendVerification(email);
     setSent(true);
     setLoading(false);

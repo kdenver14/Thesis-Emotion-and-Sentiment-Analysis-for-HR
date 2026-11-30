@@ -18,8 +18,7 @@ export function SignOutButton() {
     await signOut({
       redirect: false,
     });
-    // Full page load, not router.push: the client router cache still holds
-    // this account's pages, and the next person to sign in would see them.
+    // Full reload. router.push would keep this account's pages in the client cache.
     window.location.assign("/login");
   };
 

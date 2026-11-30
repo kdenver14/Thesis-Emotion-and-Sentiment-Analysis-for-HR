@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 
-// Upload form draft. Module state survives in-app navigation (the user can
-// check the Employees tab and come back) but not a page reload. It is only
-// written from effects, which never run on the server, so no draft is ever
-// shared between users.
+// Survives in-app navigation but not a reload. Only written from effects, so it's never shared on the server.
 const draft = new Map<string, unknown>();
 
 export function useDraft<T>(key: string, initial: T) {
-  // Each key is only ever written by the hook call that reads it, so the
-  // stored value has type T.
+  // The cast is safe: each key is only written by the hook call that reads it.
   const [value, setValue] = useState<T>(() =>
     draft.has(key) ? (draft.get(key) as T) : initial,
   );

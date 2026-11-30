@@ -4,9 +4,6 @@ import { useEffect, useState } from "react";
 import { FiPlus, FiX } from "react-icons/fi";
 import { AddEmployeeForm } from "./AddEmployeeForm";
 
-// The add form is secondary to the list, so it opens in a centered modal on
-// demand instead of taking permanent space. Closes on backdrop click, Esc,
-// the X, or a successful add.
 export function AddEmployeeDisclosure() {
   const [open, setOpen] = useState(false);
 

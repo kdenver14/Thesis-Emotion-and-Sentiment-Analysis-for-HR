@@ -1,6 +1,4 @@
-// Shared skeleton for every tab without its own loading.tsx. Clicking a tab
-// shows this at once instead of waiting on the server, and in production it
-// is what Next prefetches for these dynamic routes.
+// Shows right away when switching tabs, and it's what Next prefetches for dynamic routes.
 export default function AppLoading() {
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-8" aria-busy="true">

@@ -14,10 +14,7 @@ import { SEARCH_MAX } from "~/lib/inputLimits";
 
 interface EmployeeListProps {
   employees: EmployeeRow[];
-  // Archived employees, shown only when the "Archived" view is picked.
   archived: EmployeeRow[];
-  // Page-level action (the add-employee button). It shares the toolbar row so
-  // it does not cost a separate, mostly empty row above the list.
   actions?: ReactNode;
 }
 
@@ -32,8 +29,6 @@ const VIEW_LABEL: Record<View, string> = {
   archived: "Archived",
 };
 
-// One column template for the header and every row, so they line up. Phones
-// get no columns: each row stacks name over department and email.
 const COLUMNS =
   "sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)_6rem] sm:gap-4";
 
@@ -53,7 +48,7 @@ const SORT_VALUE: Record<SortColumn, (e: EmployeeRow) => string | number> = {
   createdAt: (e) => e.createdAt.getTime(),
 };
 
-// Blanks sort last in either direction; ties fall back to name.
+// Blanks sort last either way, ties fall back to name.
 function compareBy(column: SortColumn, dir: SortDir) {
   return (a: EmployeeRow, b: EmployeeRow): number => {
     const x = SORT_VALUE[column](a);
@@ -134,8 +129,6 @@ export function EmployeeList({
   const endIdx = Math.min(startIdx + PAGE_SIZE, filtered.length);
   const pageRows = filtered.slice(startIdx, endIdx);
 
-  // Clicking the active column flips its direction; a new column starts
-  // A to Z, or newest first for the date.
   const sortBy = (column: SortColumn) =>
     setSort((s) =>
       s.column === column
@@ -159,7 +152,6 @@ export function EmployeeList({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Search and both filters always in view: no toggle, no second row. */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <FiSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
@@ -178,13 +170,12 @@ export function EmployeeList({
           adders.length > 0) && (
           <div className="flex gap-2">
             {archived.length > 0 && (
-              // Two states only: one button that names the list shown and
-              // flips to the other on click. Fixed width so the bar holds still.
+              // Fixed width so the bar doesn't jump.
               <button
                 type="button"
                 onClick={() => {
                   setView(otherView);
-                  // The other list has its own departments and adders.
+                  // The other list has its own departments.
                   setDepartment("");
                   setAddedBy("");
                 }}
@@ -241,7 +232,6 @@ export function EmployeeList({
       ) : (
         <>
           <div className="overflow-hidden rounded-xl border border-gray-200">
-            {/* Column headers double as the sort control. */}
             <div
               className={`hidden border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-medium text-gray-500 ${COLUMNS}`}
             >
@@ -300,7 +290,6 @@ export function EmployeeList({
             </ul>
           </div>
 
-          {/* Paging only matters past one page; for one it is just noise. */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-1 text-xs text-gray-500">
               <span>

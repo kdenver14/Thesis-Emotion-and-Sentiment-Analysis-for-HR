@@ -8,7 +8,7 @@ interface PageProps {
 
 export default async function ResetPasswordPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  // A repeated ?token= arrives as an array: treated as no token.
+  // A repeated ?token= comes in as an array, treat it as none.
   const token = typeof params.token === "string" ? params.token : undefined;
   const usable = token ? await isResetLinkUsable(token) : false;
 

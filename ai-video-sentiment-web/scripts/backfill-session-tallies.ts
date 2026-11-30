@@ -1,10 +1,4 @@
-/**
- * Recompute every session's stored per-line figures (emotionCounts,
- * sentimentCounts, utteranceCount, topSentiment, summary) from its
- * utterances. Safe to run any number of times. The server also fills
- * missing ones on start, so this is only for a full recompute:
- *   npx tsx scripts/backfill-session-tallies.ts
- */
+/** Recomputes every session's stored tallies. Safe to rerun: npx tsx scripts/backfill-session-tallies.ts */
 import { PrismaClient } from "@prisma/client";
 import { computeSessionTallies } from "../src/server/services/summary";
 import type { Score } from "../src/types/analysis";
@@ -12,9 +6,8 @@ import type { Score } from "../src/types/analysis";
 const db = new PrismaClient();
 
 async function main(): Promise<void> {
-  // Completed only: other statuses have no lines yet, and an in-flight
-  // callback must not be overwritten. No orderBy: the same first-seen order
-  // the result callback uses, which breaks ties in the tallies.
+  // Completed only, so an in-flight callback isn't overwritten. No orderBy on
+  // purpose: fetch order is first-seen order, which breaks ties in the tallies.
   const sessions = await db.analysisSession.findMany({
     where: { status: "COMPLETED" },
     select: {

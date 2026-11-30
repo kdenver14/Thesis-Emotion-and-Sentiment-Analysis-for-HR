@@ -5,8 +5,7 @@ import { auth } from "~/server/auth";
 
 export default async function UploadPage() {
   const [employees, session] = await Promise.all([getEmployees(), auth()]);
-  // Directors are view-only. Checked here, not in middleware: only Node
-  // reads the current role (see the jwt callback).
+  // Checked here, not in middleware: only Node knows the current role.
   if (session?.user?.role === "DIRECTOR") redirect("/dashboard");
   const interviewerName = session?.user?.name ?? "";
 

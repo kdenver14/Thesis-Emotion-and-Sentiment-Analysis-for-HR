@@ -28,7 +28,6 @@ def parse_args():
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--learning-rate", type=float, default=0.001)
 
-    # Data directories
     parser.add_argument("--train-dir", type=str, default=SM_CHANNEL_TRAINING)
     parser.add_argument("--val-dir", type=str, default=SM_CHANNEL_VALIDATION)
     parser.add_argument("--test-dir", type=str, default=SM_CHANNEL_TEST)
@@ -48,7 +47,6 @@ def main():
     args = parse_args()
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-    # Track initial GPU memory if available
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
         memory_used = torch.cuda.max_memory_allocated() / 1024**3
@@ -84,12 +82,10 @@ def main():
         train_loss = trainer.train_epoch()
         val_loss, val_metrics = trainer.evaluate(val_loader)
 
-        # Track metrics
         metrics_data["train_losses"].append(train_loss["total"])
         metrics_data["val_losses"].append(val_loss["total"])
         metrics_data["epochs"].append(epoch)
 
-        # Log metrics in SageMaker format
         print(json.dumps({
             "metrics": [
                 {"Name": "train:loss", "Value": train_loss["total"]},
@@ -109,13 +105,11 @@ def main():
             memory_used = torch.cuda.max_memory_allocated() / 1024**3
             print(f"Peak GPU memory used: {memory_used:.2f} GB")
 
-        # Save best model
         if val_loss["total"] < best_val_loss:
             best_val_loss = val_loss["total"]
             torch.save(model.state_dict(), os.path.join(
                 args.model_dir, "model.pth"))
 
-    # After training is complete, evaluate on test set
     print("Evaluating on test set...")
     test_loss, test_metrics = trainer.evaluate(test_loader, phase="test")
     metrics_data["test_loss"] = test_loss["total"]

@@ -2,10 +2,6 @@ import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
 export const env = createEnv({
-  /**
-   * Specify your server-side environment variables schema here. This way you can ensure the app
-   * isn't built with invalid env vars.
-   */
   server: {
     AUTH_SECRET:
       process.env.NODE_ENV === "production"
@@ -16,8 +12,7 @@ export const env = createEnv({
       .enum(["development", "test", "production"])
       .default("development"),
     LOCAL_INFERENCE_URL: z.string().url().default("http://localhost:8000"),
-    // Modal/R2 inference path. All optional so the app still boots without
-    // them (the upload flow surfaces a clear error if exercised unconfigured).
+    // Optional so the app boots without them.
     R2_ACCOUNT_ID: z.string().optional(),
     R2_ACCESS_KEY_ID: z.string().optional(),
     R2_SECRET_ACCESS_KEY: z.string().optional(),
@@ -25,8 +20,7 @@ export const env = createEnv({
     MODAL_TRIGGER_URL: z.string().url().optional(),
     MODAL_TRIGGER_TOKEN: z.string().optional(),
     INFERENCE_CALLBACK_SECRET: z.string().optional(),
-    // SMTP is optional so dev/build does not require mail config. The mailer
-    // throws a clear error at send time if USER/PASS are missing.
+    // Optional so dev and build don't need mail config.
     SMTP_HOST: z.string().default("smtp.gmail.com"),
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_USER: z.string().optional(),
@@ -37,19 +31,9 @@ export const env = createEnv({
     APP_URL: z.string().url().default("http://localhost:3000"),
   },
 
-  /**
-   * Specify your client-side environment variables schema here. This way you can ensure the app
-   * isn't built with invalid env vars. To expose them to the client, prefix them with
-   * `NEXT_PUBLIC_`.
-   */
-  client: {
-    // NEXT_PUBLIC_CLIENTVAR: z.string(),
-  },
+  client: {},
 
-  /**
-   * You can't destruct `process.env` as a regular object in the Next.js edge runtimes (e.g.
-   * middlewares) or client-side so we need to destruct manually.
-   */
+  /** process.env can't be destructured on edge or the client, so list each one. */
   runtimeEnv: {
     AUTH_SECRET: process.env.AUTH_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
@@ -69,14 +53,6 @@ export const env = createEnv({
     MAIL_FROM: process.env.MAIL_FROM,
     APP_URL: process.env.APP_URL,
   },
-  /**
-   * Run `build` or `dev` with `SKIP_ENV_VALIDATION` to skip env validation. This is especially
-   * useful for Docker builds.
-   */
   skipValidation: !!process.env.SKIP_ENV_VALIDATION,
-  /**
-   * Makes it so that empty strings are treated as undefined. `SOME_VAR: z.string()` and
-   * `SOME_VAR=''` will throw an error.
-   */
   emptyStringAsUndefined: true,
 });

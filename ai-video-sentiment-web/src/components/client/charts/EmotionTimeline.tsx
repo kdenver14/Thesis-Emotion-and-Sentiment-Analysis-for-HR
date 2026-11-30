@@ -14,14 +14,12 @@ import { mainScore } from "~/types/analysis";
 interface EmotionTimelineProps {
   utterances: ParsedUtterance[];
   employeeSpeakerId?: string | null;
-  // Search term to mark in each line's text ("" marks nothing).
   highlight?: string;
 }
 
 function Highlighted({ text, term }: { text: string; term: string }) {
   return splitByTerm(text, term).map((part, i) =>
     i % 2 === 1 ? (
-      // Gray, not yellow: the UI is monochrome except emotion colors.
       <mark key={i} className="rounded-sm bg-gray-200 px-0.5 text-gray-900">
         {part}
       </mark>
@@ -35,7 +33,6 @@ function topEmotion(utterance: ParsedUtterance): string {
   return mainScore(utterance.emotions)?.label ?? "neutral";
 }
 
-// One width for both badge columns, so the header labels sit above them.
 const BADGE_COLUMN = "w-[4.5rem] flex-shrink-0 text-center";
 
 function Badge({
@@ -74,13 +71,8 @@ export function EmotionTimeline({
     );
   }
 
-  // Each line names its own emotion, so there is no color strip or legend.
-  // Tall enough to read a stretch of the conversation; long lines wrap, so it
-  // never scrolls sideways.
   return (
     <div className="relative flex max-h-[36rem] flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
-      {/* Names the two badge columns ("neutral" can be either). Inside the
-          scroll box, so a scrollbar never shifts it off the columns. */}
       <div
         aria-hidden
         className="sticky top-0 z-10 hidden justify-end gap-1 bg-white px-2 pb-1 text-xs text-gray-400 sm:flex"
@@ -117,8 +109,7 @@ export function EmotionTimeline({
               </span>
               {u.speaker !== null && (
                 <span
-                  // Capped so a long renamed speaker cannot squeeze the text
-                  // or push the emotion label out of view.
+                  // Capped so a long speaker name can't squeeze the text.
                   title={isEmployee ? "Employee" : u.speaker}
                   className={`max-w-[5rem] flex-shrink-0 truncate rounded px-1.5 py-0.5 text-xs font-medium sm:max-w-[8rem] ${
                     isEmployee
@@ -137,7 +128,6 @@ export function EmotionTimeline({
               >
                 <Highlighted text={u.text} term={highlight} />
               </span>
-              {/* Stacked on phones, where two badges do not fit beside the text. */}
               <span className="ml-auto flex flex-shrink-0 flex-col gap-1 sm:flex-row">
                 <Badge
                   kind="Emotion"
@@ -154,8 +144,7 @@ export function EmotionTimeline({
 
             {isExpanded && (
               <div className="mb-1 ml-7 mr-2 flex flex-col gap-1.5 rounded-md bg-gray-50 px-3 py-2">
-                {/* The full time range, reachable by tap and keyboard (the
-                    row's tooltip only shows on mouse hover). */}
+                {/* Hover tooltips don't work on touch, so show the range here too. */}
                 <span className="text-xs font-medium text-gray-500">
                   {formatTimestamp(u.startTime)} to {formatTimestamp(u.endTime)}{" "}
                   · Emotion breakdown

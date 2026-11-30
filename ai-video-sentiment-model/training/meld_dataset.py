@@ -35,7 +35,6 @@ class MELDDataset(Dataset):
             if not cap.isOpened():
                 raise ValueError(f"Video not found: {video_path}")
 
-            # Try and read first frame to validate video
             ret, frame = cap.read()
             if not ret or frame is None:
                 raise ValueError(f"Video not found: {video_path}")
@@ -60,14 +59,12 @@ class MELDDataset(Dataset):
         if (len(frames) == 0):
             raise ValueError("No frames could be extracted")
 
-        # Pad or truncate frames
         if len(frames) < 30:
             frames += [np.zeros_like(frames[0])] * (30 - len(frames))
         else:
             frames = frames[:30]
 
-        # Before permute: [frames, height, width, channels]
-        # After permute: [frames, channels, height, width]
+        # [frames, h, w, c] to [frames, c, h, w]
         return torch.FloatTensor(np.array(frames)).permute(0, 3, 1, 2)
 
     def _extract_audio_features(self, video_path):
@@ -99,7 +96,6 @@ class MELDDataset(Dataset):
 
             mel_spec = mel_spectrogram(waveform)
 
-            # Normalize
             mel_spec = (mel_spec - mel_spec.mean()) / mel_spec.std()
 
             if mel_spec.size(2) < 300:
@@ -145,7 +141,6 @@ class MELDDataset(Dataset):
             video_frames = self._load_video_frames(path)
             audio_features = self._extract_audio_features(path)
 
-            # Map sentiment and emotion labels
             emotion_label = self.emotion_map[row['Emotion'].lower()]
             sentiment_label = self.sentiment_map[row['Sentiment'].lower()]
 
@@ -165,7 +160,6 @@ class MELDDataset(Dataset):
 
 
 def collate_fn(batch):
-    # Filter oout None samples
     batch = list(filter(None, batch))
     return torch.utils.data.dataloader.default_collate(batch)
 

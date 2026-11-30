@@ -29,7 +29,6 @@ export default async function ReportsPage() {
 
       <p className="text-sm text-gray-700">{report.headline}</p>
 
-      {/* A wide table scrolls inside its own box on phones, never the page. */}
       <div
         tabIndex={0}
         role="region"

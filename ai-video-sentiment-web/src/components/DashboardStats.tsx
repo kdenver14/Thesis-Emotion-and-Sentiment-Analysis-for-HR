@@ -11,7 +11,6 @@ interface DashboardStatsProps {
   expressive: ExpressiveBreakdown;
 }
 
-// Left to right in reading order, positive first.
 const SENTIMENT_ORDER = ["positive", "neutral", "negative"] as const;
 
 function Tile({
@@ -23,8 +22,6 @@ function Tile({
   label: string;
   children: React.ReactNode;
   note: string;
-  // Two grid cells on desktop, so the three sentiment figures stay on one
-  // line; smaller screens keep a plain two by two grid.
   wide?: boolean;
 }) {
   return (
@@ -42,8 +39,6 @@ function Tile({
   );
 }
 
-// Headline numbers for the dashboard, over the same completed sessions (and
-// type filter) as the charts below. Every share is a share of lines.
 export function DashboardStats({
   sessionCount,
   lineCount,
@@ -51,12 +46,11 @@ export function DashboardStats({
   expressive,
 }: DashboardStatsProps) {
   const top = expressive.expressiveEmotions[0];
-  // Same rounding as the donut below, so the two never differ by 1.
+  // Same rounding as the donut so the two match.
   const topPct =
     distributePercents(
       expressive.expressiveEmotions.map((e) => e.confidence),
     )[0] ?? 0;
-  // No lines yet (only processing or failed sessions): no shares to show.
   const hasLines = lineCount > 0;
   return (
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">

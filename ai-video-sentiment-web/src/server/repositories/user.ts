@@ -1,8 +1,6 @@
 import { db } from "~/server/db";
 import { asRole, type Role } from "~/types/roles";
 
-// True while the user still has the temporary password an admin's account
-// creation emailed them (see setOwnPassword).
 export async function getMustChangePassword(userId: string): Promise<boolean> {
   const user = await db.user.findUnique({
     where: { id: userId },
@@ -14,12 +12,10 @@ export async function getMustChangePassword(userId: string): Promise<boolean> {
 export type AccountState = {
   role: Role;
   archived: boolean;
-  // Login cookies issued before this time are no longer valid.
   sessionsRevokedAt: Date | null;
 };
 
-// Read on every request so role changes and archiving apply at once, not at
-// the user's next sign-in. Null when the account no longer exists.
+// Read on every request so role changes and archiving apply right away.
 export async function getAccountState(
   userId: string,
 ): Promise<AccountState | null> {
@@ -60,7 +56,6 @@ export async function getUserAdminView(
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 
-// There is only ever one active HR Director; archived ones do not count.
 async function directorTaken(tx: Tx, exceptUserId?: string): Promise<boolean> {
   const count = await tx.user.count({
     where: {
@@ -72,9 +67,8 @@ async function directorTaken(tx: Tx, exceptUserId?: string): Promise<boolean> {
   return count > 0;
 }
 
-// The checks below run in the same transaction as their write, so two
-// Managers acting at once cannot both pass them; on SQLite the second write
-// fails with a busy error instead.
+// The checks below run in the same transaction as their write, so two managers
+// can't both pass them.
 
 export type NewUser = {
   name: string;
@@ -104,7 +98,6 @@ export async function createUserIfDirectorFree(
   });
 }
 
-// Archiving also revokes every login cookie issued so far.
 export async function archiveUserRecord(userId: string): Promise<void> {
   const now = new Date();
   await db.user.update({

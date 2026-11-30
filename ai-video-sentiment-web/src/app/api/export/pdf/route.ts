@@ -44,21 +44,17 @@ const STATUS_LABELS: Record<string, string> = {
   FAILED: "Failed",
 };
 
-// The label the app shows for a session type ("Performance Review").
 function typeLabel(sessionType: string): string {
   return SESSION_TYPE_LABELS[sessionType] ?? sessionType;
 }
 
-// Top non-neutral emotion and its share of expressive lines, rounded as the
-// session page and the dashboard list round it, e.g. "sadness 54%".
 function topEmotionText(e: ExpressiveBreakdown): string {
   if (e.expressivenessPct === 0) return "mostly neutral";
   const pct = toPercentSlices(e.expressiveEmotions)[0]?.value ?? 0;
   return `${e.topExpressiveEmotion} ${pct}%`;
 }
 
-// Every line of these sessions pooled, the way the dashboard pools them
-// (getAggregateEmotionMetrics), so a report and the dashboard agree.
+// Pool lines the way the dashboard does so the numbers agree.
 function pooledEmotions(sessions: ParsedSession[]): {
   counts: EmotionCounts;
   lines: number;
@@ -90,7 +86,6 @@ function buildSessionPdf(
 
   doc.setFontSize(10);
   doc.setTextColor(100);
-  // The session page's emotion donut: same shares, same rounding.
   const emotionSlices = toPercentSlices(data.expressiveEmotions);
   const expressiveSummary =
     data.expressivenessPct === 0
@@ -205,7 +200,6 @@ function buildSessionPdf(
       columnStyles,
     });
 
-    // Per-speaker summary when multiple speakers exist
     if (hasSpeakers) {
       const perSpeaker = new Map<string, typeof data.utterances>();
       for (const u of data.utterances) {
@@ -240,7 +234,6 @@ function buildSessionPdf(
   }
 }
 
-// Report title and the grey "Generated: <today>  |  <detail>" line.
 function drawHeader(doc: JsPDFWithAutoTable, title: string, detail: string) {
   doc.setFontSize(18);
   doc.text(title, 14, 20);
@@ -254,7 +247,6 @@ function drawHeader(doc: JsPDFWithAutoTable, title: string, detail: string) {
   doc.setTextColor(0);
 }
 
-// A section title, then a striped table; returns where the next one starts.
 function drawTable(
   doc: JsPDFWithAutoTable,
   title: string,
@@ -277,9 +269,6 @@ function drawTable(
   return doc.lastAutoTable.finalY + 10;
 }
 
-// The dashboard's figures for the same sessions: the "Top emotion" tile is
-// the most frequent non-neutral emotion, "Expressive" a share of all lines.
-// No lines at all shows "—", as the dashboard does.
 function executiveMetrics(
   total: number,
   completed: number,
@@ -302,8 +291,6 @@ function executiveMetrics(
   ];
 }
 
-// The dashboard's "Expressive only" donut: neutral left out, zero slices
-// dropped, integer shares summing to 100.
 function distributionRows(
   pooled: ReturnType<typeof pooledEmotions>,
 ): string[][] {
@@ -319,7 +306,6 @@ function distributionRows(
   ]);
 }
 
-// Share of all lines in the period, the same figure the dashboard shows.
 function sentimentRows(completed: ParsedSession[], lines: number): string[][] {
   const sentiment = sentimentFromCounts(
     mergeEmotionCounts(completed.map((s) => s.sentimentCounts)),
@@ -332,8 +318,7 @@ function sentimentRows(completed: ParsedSession[], lines: number): string[][] {
   ];
 }
 
-// Sessions per calendar month in Asia/Manila (as "Compare months" counts
-// them); each month's expressive share pools its lines.
+// Months in Manila time, same as Compare months.
 function monthlyRows(completed: ParsedSession[]): string[][] {
   const byMonth = new Map<string, { label: string; group: ParsedSession[] }>();
   for (const s of completed) {
@@ -394,7 +379,6 @@ function buildExecutivePdf(
   drawExecutiveTables(doc, sessions.length, completed);
 }
 
-// One "Export all" row, with the dashboard list's type label and top emotion.
 function sessionListRow(s: ParsedSession): string[] {
   const base = [
     s.sessionDate.toLocaleDateString("en-GB"),
@@ -402,7 +386,6 @@ function sessionListRow(s: ParsedSession): string[] {
     typeLabel(s.sessionType),
     s.employee?.name ?? "—",
   ];
-  // Not analysed (yet): its status, never made-up figures.
   if (s.status !== "COMPLETED") {
     return [...base, "—", "—", STATUS_LABELS[s.status] ?? s.status];
   }
@@ -414,7 +397,6 @@ function sessionListRow(s: ParsedSession): string[] {
   ];
 }
 
-// "Export all" for HR Staff and Managers: one row per session.
 function buildSessionListPdf(
   doc: JsPDFWithAutoTable,
   sessions: ParsedSession[],
@@ -440,7 +422,6 @@ function buildSessionListPdf(
   });
 }
 
-// The Reports tab's quarterly comparison, as the page shows it.
 function buildQuarterlyPdf(
   doc: JsPDFWithAutoTable,
   report: QuarterlyReportView,
@@ -483,8 +464,6 @@ function buildQuarterlyPdf(
   );
 }
 
-// Draws the PDF the query asks for and returns its file name, or null when
-// it does not exist for this account.
 async function buildRequestedPdf(
   doc: JsPDFWithAutoTable,
   params: URLSearchParams,
@@ -492,7 +471,7 @@ async function buildRequestedPdf(
   role: string,
 ): Promise<string | null> {
   if (params.get("report") === "quarterly") {
-    // HR Director only; the action returns null for anyone else.
+    // Returns null for anyone but the Director.
     const report = await getQuarterlyReport();
     if (!report) return null;
     buildQuarterlyPdf(doc, report);

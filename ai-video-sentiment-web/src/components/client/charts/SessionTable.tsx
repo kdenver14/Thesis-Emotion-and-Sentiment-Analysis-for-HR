@@ -26,10 +26,8 @@ type SortKey =
   | "sessionType";
 type SortDir = "asc" | "desc";
 
-// Meetings list their participants; past this many the cell says "+N more".
 const MAX_ATTENDEES_SHOWN = 2;
 
-// The Employee column's text: the one employee, or a meeting's participants.
 function employeeLabel(s: ParsedSession): string {
   return s.employee?.name ?? s.attendeeNames.join(", ");
 }
@@ -44,13 +42,7 @@ interface SessionTableProps {
   sessions: ParsedSession[];
   seesAllUsers?: boolean;
   canMutate?: boolean;
-  // Active session-type scope, resolved on the server from the ?type= search
-  // param so a shared URL deep-links to the same filter. "all" means no
-  // filter. The server has already validated the value against SESSION_TYPES.
-  // The control itself lives in the dashboard toolbar (SessionTypeFilter),
-  // because it also scopes the emotion donut and the trend chart.
   typeFilter?: string;
-  // Employee page: every row is that employee, so the column is redundant.
   hideEmployee?: boolean;
 }
 
@@ -208,7 +200,6 @@ export function SessionTable({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Search + sort */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <FiSearch className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
@@ -233,9 +224,6 @@ export function SessionTable({
             </button>
           )}
         </div>
-        {/* The select states its own meaning ("Sort: Date"), so no floating
-            uppercase label is needed beside it. The session-type filter is a
-            page-level control and lives in the dashboard toolbar instead. */}
         <div className="flex flex-wrap items-center gap-2">
           <select
             id="session-sort-key"
@@ -266,7 +254,6 @@ export function SessionTable({
         </div>
       </div>
 
-      {/* Bulk action bar */}
       {canMutate && selected.size > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-2">
           <span className="text-sm text-gray-600">

@@ -39,7 +39,6 @@ function toEmployeeRow(r: RawEmployee): EmployeeRow {
   return { ...rest, addedBy: user };
 }
 
-// Active employees by default; `archived` lists only the archived ones.
 export async function findEmployeesByUser(
   userId: string | null,
   archived = false,
@@ -93,9 +92,7 @@ export async function updateEmployeeName(
   });
 }
 
-// Sets the archived flag. Returns the employee's name for the audit log, or
-// null when nothing changed (not found, not in scope, or already in that
-// state).
+// Returns the name for the audit log, or null if nothing changed.
 export async function setEmployeeArchived(
   employeeId: string,
   userId: string | null,
@@ -114,7 +111,6 @@ export async function setEmployeeArchived(
   return count > 0 ? row.name : null;
 }
 
-// One-time rename for rows soft-deleted before archiving existed. Idempotent.
 export async function renameLegacyDeletedEmployees(): Promise<number> {
   const { count } = await db.employee.updateMany({
     where: { status: "Deleted" },
@@ -123,8 +119,6 @@ export async function renameLegacyDeletedEmployees(): Promise<number> {
   return count;
 }
 
-// Of the given ids, those that exist and are not archived. New links
-// (participants, assignments) must only ever point at these.
 export async function findActiveEmployeeIds(ids: string[]): Promise<string[]> {
   const rows = await db.employee.findMany({
     where: { id: { in: ids }, status: { not: ARCHIVED_STATUS } },

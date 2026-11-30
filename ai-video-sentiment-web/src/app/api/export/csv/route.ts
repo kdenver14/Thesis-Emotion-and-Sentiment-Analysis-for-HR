@@ -8,9 +8,7 @@ import {
 import { parseDateParam } from "~/lib/dates";
 import { mainScore, toPercentSlices } from "~/types/analysis";
 
-// CSV formula injection: a cell whose first char is one of these is
-// executed as a formula by Excel/Sheets. Prefix with a single quote to
-// neutralize. Applied to every string cell, not a per-column whitelist.
+// Excel and Sheets run cells starting with these as formulas, so prefix them with a quote.
 const CSV_INJECTION_CHARS = new Set(["=", "+", "-", "@", "\t", "\r", "\0"]);
 
 function sanitizeCsvValue(value: unknown): unknown {
@@ -53,7 +51,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    // Same rounding as the session page's emotion donut.
     const sessionTopExprPct =
       toPercentSlices(data.expressiveEmotions)[0]?.value ?? 0;
 
@@ -65,7 +62,6 @@ export async function GET(req: Request) {
       employee: data.employee?.name ?? "",
       utterance_start: u.startTime,
       utterance_end: u.endTime,
-      // As the transcript names them ("Employee" for the mapped speaker).
       speaker:
         u.speaker !== null && u.speaker === data.employeeSpeakerId
           ? "Employee"
@@ -87,7 +83,7 @@ export async function GET(req: Request) {
     });
 
     const rows = sessions.map((s) => {
-      // A session not analysed (yet) has no figures: blank, never defaults.
+      // Not analysed yet: leave it blank.
       const done = s.status === "COMPLETED";
       return {
         id: s.id,

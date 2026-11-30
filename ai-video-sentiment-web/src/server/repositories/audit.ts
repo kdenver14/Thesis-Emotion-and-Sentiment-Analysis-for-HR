@@ -1,6 +1,5 @@
 import { db } from "~/server/db";
 
-// About one laptop screen of rows, so "Next" shows up once the page is full.
 export const AUDIT_PAGE_SIZE = 15;
 
 export interface AuditEntry {
@@ -36,7 +35,6 @@ const AUDIT_SELECT = {
   targetName: true,
 } as const;
 
-// Paginated, newest first, with the page count for "Page X of Y".
 export async function getAuditLog(
   page: number,
 ): Promise<{ entries: AuditLogRow[]; totalPages: number }> {
@@ -52,19 +50,14 @@ export async function getAuditLog(
   return { entries, totalPages: Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE)) };
 }
 
-// Display name snapshot of whoever performed an action.
 export async function getActorName(id: string): Promise<string> {
   const u = await db.user.findUnique({ where: { id }, select: { name: true } });
   return u?.name ?? "(unknown)";
 }
 
-// Append-only. Called after the mutation commits and outside a
-// transaction, so this is a best-effort post-commit audit: a failed write
-// throws and surfaces to the caller, but the mutation has already
-// committed (a brief unlogged-change window exists). Wrap the mutation and
-// this call in db.$transaction if strict atomic auditing is required.
+// Runs after the change commits, so if this write fails the change goes unlogged.
 export async function recordAudit(entry: AuditEntry): Promise<void> {
-  // Role snapshot, like actorName: a later promotion must not rewrite history.
+  // Snapshot the role so a later promotion doesn't rewrite history.
   const actor = await db.user.findUnique({
     where: { id: entry.actorId },
     select: { role: true },

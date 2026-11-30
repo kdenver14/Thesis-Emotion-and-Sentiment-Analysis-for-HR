@@ -22,8 +22,7 @@ export default function LoginPage() {
   const [remember, setRemember] = useState<boolean>(false);
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [code, setCode] = useState<string>("");
-  // Held after step 1 so step 2 / resend can replay the credentials without
-  // re-prompting (kept in memory only, never persisted).
+  // Kept in memory for step 2 and resend, never stored.
   const [creds, setCreds] = useState<LoginSchema | null>(null);
 
   const form = useForm<LoginSchema>({
@@ -31,8 +30,6 @@ export default function LoginPage() {
     defaultValues: { email: "", password: "" },
   });
 
-  // Completes the NextAuth session. With a proof, authorize() consumes it;
-  // without one it relies on the trusted-device cookie just set / matched.
   async function finishSignIn(email: string, password: string, proof?: string) {
     const result = await signIn("credentials", {
       redirect: false,
@@ -41,7 +38,7 @@ export default function LoginPage() {
       ...(proof ? { proof } : {}),
     });
     if (!result?.error) {
-      // Full page load so nothing cached from a previous account is reused.
+      // Full reload so nothing cached from another account shows.
       window.location.assign("/dashboard");
     } else {
       setError("Could not complete sign-in. Please try again.");
@@ -73,7 +70,6 @@ export default function LoginPage() {
         await finishSignIn(data.email, data.password);
         return;
       }
-      // code_sent
       setStep("code");
       setNotice("We emailed a 6-digit code. It expires in 10 minutes.");
     } catch {

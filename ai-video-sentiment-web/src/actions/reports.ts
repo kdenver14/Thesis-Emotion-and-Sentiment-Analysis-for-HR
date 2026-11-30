@@ -9,17 +9,12 @@ import {
   type QuarterlyReportView,
 } from "~/server/services/reports";
 
-// The full quarterly report is the HR Director's (Reports tab and its PDF);
-// null for everyone else.
 export async function getQuarterlyReport(): Promise<QuarterlyReportView | null> {
   const user = await currentUser();
   if (user?.role !== "DIRECTOR") return null;
   return buildQuarterlyReportView();
 }
 
-// HR Managers get this month against last month on the dashboard instead;
-// null for everyone else. `sessionType` is untrusted: validated like the
-// dashboard's other filters.
 export async function getMonthComparison(
   sessionType?: string,
 ): Promise<MonthComparison | null> {

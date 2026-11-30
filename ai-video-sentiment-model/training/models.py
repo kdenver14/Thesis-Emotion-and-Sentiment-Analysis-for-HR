@@ -21,7 +21,6 @@ class TextEncoder(nn.Module):
         self.projection = nn.Linear(768, 128)
 
     def forward(self, input_ids, attention_mask):
-        # Extract BERT embeddings
         outputs = self.bert(input_ids=input_ids, attention_mask=attention_mask)
 
         # Use [CLS] token representation
@@ -46,7 +45,7 @@ class VideoEncoder(nn.Module):
         )
 
     def forward(self, x):
-        # [batch_size, frames, channels, height, width]->[batch_size, channels, frames, height, width]
+        # [batch, frames, c, h, w] to [batch, c, frames, h, w]
         x = x.transpose(1, 2)
         return self.backbone(x)
 
@@ -55,12 +54,10 @@ class AudioEncoder(nn.Module):
     def __init__(self):
         super().__init__()
         self.conv_layers = nn.Sequential(
-            # Lower level features
             nn.Conv1d(64, 64, kernel_size=3),
             nn.BatchNorm1d(64),
             nn.ReLU(),
             nn.MaxPool1d(2),
-            # Higher level features
             nn.Conv1d(64, 128, kernel_size=3),
             nn.BatchNorm1d(128),
             nn.ReLU(),
@@ -80,7 +77,6 @@ class AudioEncoder(nn.Module):
         x = x.squeeze(1)
 
         features = self.conv_layers(x)
-        # Features output: [batch_size, 128, 1]
 
         return self.projection(features.squeeze(-1))
 
@@ -89,12 +85,10 @@ class MultimodalSentimentModel(nn.Module):
     def __init__(self):
         super().__init__()
 
-        # Encoders
         self.text_encoder = TextEncoder()
         self.video_encoder = VideoEncoder()
         self.audio_encoder = AudioEncoder()
 
-        # Fusion layer
         self.fusion_layer = nn.Sequential(
             nn.Linear(128 * 3, 256),
             nn.BatchNorm1d(256),
@@ -102,19 +96,18 @@ class MultimodalSentimentModel(nn.Module):
             nn.Dropout(0.3)
         )
 
-        # Classification heads
         self.emotion_classifier = nn.Sequential(
             nn.Linear(256, 64),
             nn.ReLU(),
             nn.Dropout(0.2),
-            nn.Linear(64, 7)  # Sadness, anger
+            nn.Linear(64, 7)
         )
 
         self.sentiment_classifier = nn.Sequential(
             nn.Linear(256, 64),
             nn.ReLU(),
             nn.Dropout(0.2),
-            nn.Linear(64, 3)  # Negative, positive, neutral
+            nn.Linear(64, 3)
         )
 
     def forward(self, text_inputs, video_frames, audio_features):
@@ -125,7 +118,6 @@ class MultimodalSentimentModel(nn.Module):
         video_features = self.video_encoder(video_frames)
         audio_features = self.audio_encoder(audio_features)
 
-        # Concatenate multimodal features
         combined_features = torch.cat([
             text_features,
             video_features,
@@ -178,11 +170,9 @@ def compute_class_weights(dataset):
     for i, count in enumerate(sentiment_counts):
         print(f"{sentiment_map[i]}: {count/valid:.2f}")
 
-    # Calculate class weights
     emotion_weights = 1.0 / emotion_counts
     sentiment_weights = 1.0 / sentiment_counts
 
-    # Normalize weights
     emotion_weights = emotion_weights / emotion_weights.sum()
     sentiment_weights = sentiment_weights / sentiment_weights.sum()
 
@@ -195,7 +185,6 @@ class MultimodalTrainer:
         self.train_loader = train_loader
         self.val_loader = val_loader
 
-        # Log dataset sized
         train_size = len(train_loader.dataset)
         val_size = len(val_loader.dataset)
         print("\nDataset sizes:")
@@ -209,7 +198,6 @@ class MultimodalTrainer:
         self.writer = SummaryWriter(log_dir=log_dir)
         self.global_step = 0
 
-        # Very high: 1, high: 0.1-0.01, medium: 1e-1, low: 1e-4, very low: 1e-5
         self.optimizer = torch.optim.Adam([
             {'params': model.text_encoder.parameters(), 'lr': 8e-6},
             {'params': model.video_encoder.parameters(), 'lr': 8e-5},
@@ -228,7 +216,6 @@ class MultimodalTrainer:
 
         self.current_train_losses = None
 
-        # Calculate calss weights
         print("\nCalculating class weights...")
         emotion_weights, sentiment_weights = compute_class_weights(
             train_loader.dataset)
@@ -254,7 +241,7 @@ class MultimodalTrainer:
     def log_metrics(self, losses, metrics=None, phase="train"):
         if phase == "train":
             self.current_train_losses = losses
-        else:  # Validation phase
+        else:
             self.writer.add_scalar(
                 'loss/total/train', self.current_train_losses['total'], self.global_step)
             self.writer.add_scalar(
@@ -295,29 +282,23 @@ class MultimodalTrainer:
             emotion_labels = batch['emotion_label'].to(device)
             sentiment_labels = batch['sentiment_label'].to(device)
 
-            # Zero gradient
             self.optimizer.zero_grad()
 
-            # Forward pass
             outputs = self.model(text_inputs, video_frames, audio_features)
 
-            # Calculate losses using raw logits
             emotion_loss = self.emotion_criterion(
                 outputs["emotions"], emotion_labels)
             sentiment_loss = self.sentiment_criterion(
                 outputs["sentiments"], sentiment_labels)
             total_loss = emotion_loss + sentiment_loss
 
-            # Backward pass. Calculate gradients
             total_loss.backward()
 
-            # Gradient clipping
             torch.nn.utils.clip_grad_norm_(
                 self.model.parameters(), max_norm=1.0)
 
             self.optimizer.step()
 
-            # Track losses
             running_loss['total'] += total_loss.item()
             running_loss['emotion'] += emotion_loss.item()
             running_loss['sentiment'] += sentiment_loss.item()
@@ -367,14 +348,12 @@ class MultimodalTrainer:
                     outputs["sentiments"].argmax(dim=1).cpu().numpy())
                 all_sentiment_labels.extend(sentiment_labels.cpu().numpy())
 
-                # Track losses
                 losses['total'] += total_loss.item()
                 losses['emotion'] += emotion_loss.item()
                 losses['sentiment'] += sentiment_loss.item()
 
         avg_loss = {k: v/len(data_loader) for k, v in losses.items()}
 
-        # Compute the precision and accuracy
         emotion_precision = precision_score(
             all_emotion_labels, all_emotion_preds, average='weighted')
         emotion_accuracy = accuracy_score(

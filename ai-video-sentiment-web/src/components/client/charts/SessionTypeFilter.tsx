@@ -9,12 +9,7 @@ interface Props {
   options: string[];
 }
 
-// Page-level scope control. It writes ?type= and the dashboard reads that on
-// the server, so the emotion donut, the trend chart and the sessions table all
-// narrow together. It lives in the page toolbar rather than inside the table
-// because its effect is not limited to the table. router.replace overwrites
-// history (no back-button spam per filter change) and other params survive via
-// URLSearchParams.
+// replace, not push, so filter changes don't flood the back button.
 export function SessionTypeFilter({ value, options }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -28,8 +23,6 @@ export function SessionTypeFilter({ value, options }: Props) {
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  // appearance-none plus an explicit chevron so the control matches the other
-  // toolbar buttons instead of rendering the browser's default select chrome.
   return (
     <div className="relative">
       <select

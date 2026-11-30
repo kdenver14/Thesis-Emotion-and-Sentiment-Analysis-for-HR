@@ -9,17 +9,13 @@ import {
 } from "~/types/analysis";
 import { formatTimestamp } from "~/lib/dates";
 
-// `text` is what gets stored; the other fields are the same facts for the
-// session page's visual summary, so both always agree. Sentiment is the
-// share of lines (sentimentFromCounts), like everywhere else in the app.
+// `text` is what gets stored. The other fields feed the session page so both agree.
 export interface SummaryResult {
   text: string;
   total: number;
   sentiment: SentimentBreakdown;
-  // Most frequent dominant emotion, neutral excluded; null when none.
   mostFrequentEmotion: string | null;
   peakCount: number;
-  // Start times (mm:ss) of the first few high-emotion moments.
   peakTimes: string[];
 }
 
@@ -28,9 +24,6 @@ type SummaryInput = Pick<
   "start_time" | "emotions" | "sentiments"
 >;
 
-// A stress peak is an utterance whose dominant emotion is a strong negative
-// one. HR reads these to decide if a moment matters, so the summary lists the
-// start times of the first few.
 const STRESS_EMOTIONS = new Set(["anger", "disgust", "fear", "sadness"]);
 const STRESS_CONFIDENCE_THRESHOLD = 0.6;
 const MAX_LISTED_PEAKS = 5;
@@ -50,8 +43,6 @@ export function generateSummary(utterances: SummaryInput[]): SummaryResult {
 
   const sentiment = sentimentFromCounts(countTopSentiments(utterances));
 
-  // Most frequent dominant emotion among the six Ekman emotions (neutral
-  // excluded).
   const emotionCounts: Record<string, number> = {};
   const peakTimes: number[] = [];
   for (const u of utterances) {
@@ -98,9 +89,7 @@ export function generateSummary(utterances: SummaryInput[]): SummaryResult {
   };
 }
 
-// Everything a session stores that is derived from its lines. The result
-// callback, the startup fill and the backfill script all use this, so a
-// session's stored figures can never disagree with each other.
+// Shared by the result callback, the startup fill and the backfill script so stored figures always agree.
 export interface SessionTallies {
   emotionCounts: string;
   sentimentCounts: string;

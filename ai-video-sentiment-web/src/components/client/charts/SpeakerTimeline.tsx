@@ -13,8 +13,6 @@ import { FULL_NAME_MAX, SEARCH_MAX } from "~/lib/inputLimits";
 
 const ALL_SPEAKERS = "__all__";
 
-// Set by the session summary's legend links (?sentiment= / ?emotion=): show
-// only the lines whose main sentiment or emotion is that label.
 type LabelFilter = { kind: "sentiment" | "emotion"; label: string };
 
 function readLabelFilter(params: URLSearchParams): LabelFilter | null {
@@ -137,7 +135,6 @@ export function SpeakerTimeline({
     router.refresh();
   }
 
-  // Search lets HR find a moment by a word they remember from the session.
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const term = query.trim();
@@ -242,7 +239,7 @@ export function SpeakerTimeline({
         </div>
       </div>
 
-      {/* Always mounted so screen readers announce the first count too. */}
+      {/* Always mounted so screen readers announce the first count. */}
       <div
         aria-live="polite"
         className={
@@ -260,7 +257,7 @@ export function SpeakerTimeline({
               type="button"
               onClick={() => {
                 router.replace(pathname, { scroll: false });
-                // The button removes itself; keep keyboard focus nearby.
+                // The button removes itself, so move focus to search.
                 searchRef.current?.focus();
               }}
               aria-label={`Clear the ${labelFilter.label} filter`}

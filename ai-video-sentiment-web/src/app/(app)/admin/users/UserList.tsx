@@ -21,10 +21,9 @@ import { ROLE_LABELS } from "~/types/roles";
 import { useConfirm } from "~/components/client/ConfirmDialog";
 import { FULL_NAME_MAX, SEARCH_MAX } from "~/lib/inputLimits";
 
-// Archived accounts of every role share one section, below the others.
 const ARCHIVED_GROUP = "ARCHIVED";
 
-// Director last: there is only one, and Managers and Staff are managed most.
+// Director last, there's only one.
 const ROLE_ORDER: readonly string[] = ["MANAGER", "STAFF", "DIRECTOR"];
 
 const SECTION_LABEL: Record<string, string> = {
@@ -33,15 +32,10 @@ const SECTION_LABEL: Record<string, string> = {
   DIRECTOR: "HR Director",
 };
 
-// A role section shows this many users until "Show N more" is clicked, so
-// one large group cannot push the others off screen.
 const GROUP_LIMIT = 5;
 
-// How long "Copied" shows after Copy details.
 const COPIED_MS = 1500;
 
-// Directors are view-only and never handle sessions, so their count is
-// always 0 and not shown.
 function hasSessions(role: string): boolean {
   return role !== "DIRECTOR";
 }
@@ -49,8 +43,6 @@ function hasSessions(role: string): boolean {
 type SortColumn = "name" | "email" | "sessions" | "createdAt";
 type SortDir = "asc" | "desc";
 
-// One template for the column header and every row; phones get no columns,
-// each row stacks name over email. The role is the section, not a column.
 const COLUMNS =
   "sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_4.5rem_6rem] sm:gap-4";
 
@@ -61,7 +53,7 @@ const HEADERS: { column: SortColumn; label: string }[] = [
   { column: "createdAt", label: "Added on" },
 ];
 
-// null is a blank cell: it sorts last in either direction.
+// null sorts last either way.
 const SORT_VALUE: Record<SortColumn, (u: UserRow) => string | number | null> = {
   name: (u) => u.name ?? null,
   email: (u) => u.email ?? null,
@@ -69,7 +61,6 @@ const SORT_VALUE: Record<SortColumn, (u: UserRow) => string | number | null> = {
   createdAt: (u) => u.createdAt?.getTime() ?? null,
 };
 
-// Ties fall back to name.
 function compareBy(column: SortColumn, dir: SortDir) {
   return (a: UserRow, b: UserRow): number => {
     const tie = (a.name ?? "").localeCompare(b.name ?? "");
@@ -87,8 +78,6 @@ function compareBy(column: SortColumn, dir: SortDir) {
   };
 }
 
-// Role sections in ROLE_ORDER, then any unexpected role as "Other", then
-// every archived account.
 function groupByRole(
   users: UserRow[],
 ): { role: string; label: string; users: UserRow[] }[] {
@@ -116,8 +105,6 @@ type MenuItem = {
   onSelect: () => void;
 };
 
-// Row actions behind one "⋯" button, same disclosure pattern as the Export
-// menu: Tab reaches each item; closes on outside click and Escape.
 function RowMenu({
   label,
   items,
@@ -182,8 +169,6 @@ function RowMenu({
   );
 }
 
-// One user row. The row shows everything there is to know; actions live in
-// the "⋯" menu, and Rename edits the name in place.
 function UserRowItem({
   user,
   readOnly,
@@ -191,7 +176,6 @@ function UserRowItem({
 }: {
   user: UserRow;
   readOnly?: boolean;
-  // Managers cannot archive themselves.
   isSelf: boolean;
 }) {
   const router = useRouter();
@@ -236,7 +220,6 @@ function UserRowItem({
       .catch(() => void notify("Could not copy to the clipboard."));
   };
 
-  // Asks first, then runs the action and reloads the list.
   const confirmAndRun = async (
     question: { message: string; confirmLabel: string; destructive?: boolean },
     action: (id: string) => Promise<{ error?: string }>,
@@ -297,8 +280,7 @@ function UserRowItem({
             ]
           : []),
         copyItem,
-        // Roles change only through scripts/promote.ts, so an HR Manager
-        // account is never archived from here.
+        // Manager accounts can't be archived from here.
         ...(!readOnly && !isSelf && user.role !== "MANAGER"
           ? [
               {
@@ -358,7 +340,6 @@ function UserRowItem({
         ) : (
           <span className="block truncate font-medium text-gray-900">
             {user.name ?? "—"}
-            {/* The Archived section mixes roles, so it names each one. */}
             {user.archived && (
               <span className="ml-1.5 text-xs font-normal text-gray-500">
                 {roleLabel}
@@ -397,7 +378,6 @@ export function UserList({
   users: UserRow[];
   readOnly?: boolean;
   currentUserId: string;
-  // Page-level action (the create-account button), placed in the toolbar row.
   actions?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
@@ -406,7 +386,6 @@ export function UserList({
     dir: "asc",
   });
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
-  // Archived accounts stay out of the list unless asked for (to restore one).
   const [showArchived, setShowArchived] = useState(false);
   const hasArchived = users.some((u) => u.archived);
 
@@ -422,8 +401,6 @@ export function UserList({
     return groupByRole(matches.sort(compareBy(sort.column, sort.dir)));
   }, [users, q, sort, showArchived]);
 
-  // Clicking the active column flips it; a new column starts A to Z, or
-  // highest/newest first for the counts and dates.
   const sortBy = (column: SortColumn) =>
     setSort((s) =>
       s.column === column
@@ -472,12 +449,9 @@ export function UserList({
           No users match your search.
         </div>
       ) : (
-        // Each role gets its own heading and box with space between, so a
-        // section can never be mistaken for a row (one shared box made the
-        // headings blend into the user rows).
+        // One box per role. A single shared box made the headings blend into the rows.
         <div className="flex flex-col gap-6 pt-2">
           {groups.map((group) => {
-            // A search shows every match; otherwise long groups are capped.
             const capped = !q && !openGroups.has(group.role);
             const visible = capped
               ? group.users.slice(0, GROUP_LIMIT)
@@ -496,13 +470,10 @@ export function UserList({
                   {group.label}
                 </h3>
                 <div className="rounded-xl border border-gray-200">
-                  {/* Column headers double as the sort control; one sort
-                    applies inside every section. */}
                   <div className="hidden items-center gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 py-2 pl-4 pr-2 text-xs font-medium text-gray-500 sm:flex">
                     <div className={`min-w-0 flex-1 ${COLUMNS}`}>
                       {HEADERS.map(({ column, label }) => {
-                        // Keep the cell so "Added on" lines up with the other
-                        // sections; Directors just get no Sessions heading.
+                        // Keep the cell so columns line up across sections.
                         if (column === "sessions" && !hasSessions(group.role)) {
                           return <span key={column} />;
                         }
@@ -533,7 +504,6 @@ export function UserList({
                         );
                       })}
                     </div>
-                    {/* Width of the row's "⋯" button, so columns line up. */}
                     <span className="w-7 shrink-0" />
                   </div>
                   <ul className="divide-y divide-gray-100">

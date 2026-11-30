@@ -28,8 +28,7 @@ export function SetPasswordForm() {
         setError(result.error);
         return;
       }
-      // Full page load: the router cache still holds /dashboard's earlier
-      // redirect to this page.
+      // Full reload, the router cache still has the old redirect to this page.
       window.location.replace("/dashboard");
     } catch {
       setError("Could not save your password. Try again.");
@@ -97,7 +96,6 @@ export function SetPasswordForm() {
         <button
           type="button"
           onClick={() => {
-            // Same as the app's Logout: no server redirect, then a full load.
             void signOut({ redirect: false }).then(() =>
               window.location.assign("/login"),
             );

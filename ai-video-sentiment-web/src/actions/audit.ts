@@ -3,9 +3,7 @@
 import { auth } from "~/server/auth";
 import { getAuditLog, type AuditLogRow } from "~/server/repositories/audit";
 
-// Managers and Directors only. STAFF never read the audit log (the /admin
-// page also 404s them, but server actions are public RPC and must guard
-// themselves).
+// Server actions are public, so check the role here even though the page 404s.
 export async function getAuditLogPage(
   page: number,
 ): Promise<{ entries: AuditLogRow[]; totalPages: number }> {

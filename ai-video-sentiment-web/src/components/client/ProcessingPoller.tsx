@@ -6,8 +6,6 @@ import { fetchSessionStatus } from "~/actions/sessions";
 
 interface ProcessingPollerProps {
   sessionId: string;
-  // Status the page rendered with; any change (UPLOADING -> PROCESSING ->
-  // COMPLETED/FAILED, or the session gone after a cancel) re-renders it.
   status: string;
 }
 

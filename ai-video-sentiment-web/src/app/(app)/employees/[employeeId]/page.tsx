@@ -36,9 +36,7 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n !== 1 ? "s" : ""}`;
 }
 
-// Share of the lines across this employee's sessions, the same per-line rule
-// as everywhere else. Meetings count only their own speaker's lines; other
-// session types count every line, interviewer included.
+// Meetings count only this employee's speaker lines, other types count every line.
 function sentimentAcross(sessions: ParsedSession[]) {
   return sentimentFromCounts(
     mergeEmotionCounts(sessions.map((s) => s.sentimentCounts)),
@@ -51,7 +49,7 @@ export default async function EmployeeDetailPage({ params }: PageProps) {
   if (!authSession?.user?.id) notFound();
 
   const canMutate = authSession.user.role !== "DIRECTOR";
-  // The employee is shared across roles; its sessions stay owner-scoped.
+  // Employees are shared, their sessions stay owner-scoped.
   const userId = authSession.user.role === "STAFF" ? authSession.user.id : null;
   const [employee, allSessions] = await Promise.all([
     findEmployeeById(employeeId, null),
@@ -68,7 +66,6 @@ export default async function EmployeeDetailPage({ params }: PageProps) {
 
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-8">
-      {/* Header: same layout as a session page. */}
       <div className="flex flex-col gap-3">
         <Link
           href="/employees"
@@ -76,7 +73,6 @@ export default async function EmployeeDetailPage({ params }: PageProps) {
         >
           <FiArrowLeft className="h-3 w-3" /> Back to Employees
         </Link>
-        {/* Only one small action on the right, so it fits beside the name even on phones. */}
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             {canMutate ? (
@@ -131,8 +127,6 @@ export default async function EmployeeDetailPage({ params }: PageProps) {
         </dl>
       </div>
 
-      {/* Same two-donut card as a session: sentiment pooled over the lines,
-          emotions averaged per session. */}
       {completed.length > 0 ? (
         <SessionSummary
           title="Employee Summary"

@@ -11,9 +11,7 @@ export interface MailMessage {
 
 let transporter: Transporter | null = null;
 
-// Boundary: the only module that constructs an SMTP transport. Lazily built
-// so an unconfigured dev/build never instantiates a connection. Errors are
-// not swallowed; the caller decides whether a send failure is fatal.
+// Built lazily so dev and build don't need SMTP.
 function getTransporter(): Transporter {
   if (!env.SMTP_USER || !env.SMTP_PASS) {
     throw new Error(

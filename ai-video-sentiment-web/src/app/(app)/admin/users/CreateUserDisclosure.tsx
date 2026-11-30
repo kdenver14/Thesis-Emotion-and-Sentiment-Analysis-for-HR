@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiPlus, FiX } from "react-icons/fi";
 import { CreateUserForm, type CreatedNotice } from "./CreateUserForm";
 
-// A success notice hides itself; a warning stays until dismissed.
+// Success notices hide themselves, warnings stay.
 const NOTICE_MS = 6000;
 
-// Same modal mechanism as AddEmployeeDisclosure: it closes on success and an
-// "Account created" notice pops up. No credentials are shown; the temporary
-// password goes only to the new user's email.
+// No credentials are shown here. The temporary password only goes to the user's email.
 export function CreateUserDisclosure() {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<CreatedNotice | null>(null);
@@ -79,8 +77,7 @@ export function CreateUserDisclosure() {
           </div>
         </div>
       )}
-      {/* Always mounted: screen readers skip a live region inserted with
-          its text already inside. */}
+      {/* Always mounted: screen readers skip a live region that appears with text already in it. */}
       <div role="status">
         {notice && (
           <div className="fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-lg">

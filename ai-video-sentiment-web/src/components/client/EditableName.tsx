@@ -40,7 +40,6 @@ export function EditableName({ initialName }: { initialName: string }) {
     const result = await updateCurrentUserName(trimmed);
     setLoading(false);
     if (result.error) {
-      // Stay in the field so the name can be corrected.
       setError(result.error);
       return;
     }
@@ -83,7 +82,6 @@ export function EditableName({ initialName }: { initialName: string }) {
         >
           <FiX className="h-3.5 w-3.5" />
         </button>
-        {/* Floats under the field: the top bar has no room for a line. */}
         {error && (
           <p
             role="alert"

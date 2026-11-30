@@ -21,7 +21,7 @@
   .canvas {
     position: relative;
     width: 1160px;
-    height: 1200px;
+    height: 1420px;
     margin: 0 auto;
   }
   svg.lines {
@@ -41,7 +41,7 @@
     z-index: 1;
   }
   .entity-header {
-    background: #D8856C;
+    background: #B4583E;
     color: #fff;
     font-weight: 700;
     font-size: 12.5px;
@@ -52,7 +52,7 @@
   }
   .entity-body { padding: 5px 0; }
   .attr {
-    font-size: 11.5px;
+    font-size: 12px;
     color: #333;
     padding: 2px 10px;
     white-space: nowrap;
@@ -63,10 +63,10 @@
   }
   .attr .badge {
     display: inline-block;
-    min-width: 18px;
+    min-width: 20px;
     text-align: center;
     font-weight: 700;
-    font-size: 9px;
+    font-size: 11px;
     flex-shrink: 0;
     padding: 0 2px;
     border-radius: 2px;
@@ -75,8 +75,8 @@
   .badge.fk { background: #2471A3; color: #fff; }
   .badge.empty { background: transparent; }
   .attr-name { font-weight: 600; color: #222; }
-  .attr-type { color: #888; font-size: 11px; margin-left: 2px; }
-  .attr-note { color: #aaa; font-size: 9.5px; margin-left: 3px; font-style: italic; }
+  .attr-type { color: #666; font-size: 11px; margin-left: 2px; }
+  .attr-note { color: #767676; font-size: 11px; margin-left: 3px; font-style: italic; }
   .separator { border-top: 1px solid #ccc; margin: 3px 0; }
 </style>
 </head>
@@ -120,7 +120,7 @@
   </div>
 
   <!-- Row 2: VerificationToken, User, Employee -->
-  <div class="entity" id="e-verification" style="left: 0; top: 360px;">
+  <div class="entity" id="e-verification" style="left: 0; top: 400px;">
     <div class="entity-header">VerificationToken</div>
     <div class="entity-body">
       <div class="attr"><span class="badge pk">PK</span><span class="attr-name">identifier</span><span class="attr-type">String</span></div>
@@ -130,7 +130,7 @@
     </div>
   </div>
 
-  <div class="entity" id="e-user" style="left: 420px; top: 330px;">
+  <div class="entity" id="e-user" style="left: 420px; top: 380px;">
     <div class="entity-header">User</div>
     <div class="entity-body">
       <div class="attr"><span class="badge pk">PK</span><span class="attr-name">id</span><span class="attr-type">String</span></div>
@@ -143,7 +143,7 @@
     </div>
   </div>
 
-  <div class="entity" id="e-employee" style="left: 880px; top: 340px;">
+  <div class="entity" id="e-employee" style="left: 880px; top: 390px;">
     <div class="entity-header">Employee</div>
     <div class="entity-body">
       <div class="attr"><span class="badge pk">PK</span><span class="attr-name">id</span><span class="attr-type">String</span></div>
@@ -158,7 +158,7 @@
   </div>
 
   <!-- Row 3: AnalysisSession -->
-  <div class="entity" id="e-analysis" style="left: 380px; top: 620px;">
+  <div class="entity" id="e-analysis" style="left: 380px; top: 680px;">
     <div class="entity-header">AnalysisSession</div>
     <div class="entity-body">
       <div class="attr"><span class="badge pk">PK</span><span class="attr-name">id</span><span class="attr-type">String</span></div>
@@ -183,7 +183,7 @@
   </div>
 
   <!-- Row 4: Utterance -->
-  <div class="entity" id="e-utterance" style="left: 410px; top: 1020px;">
+  <div class="entity" id="e-utterance" style="left: 410px; top: 1170px;">
     <div class="entity-header">Utterance</div>
     <div class="entity-body">
       <div class="attr"><span class="badge pk">PK</span><span class="attr-name">id</span><span class="attr-type">String</span></div>
@@ -220,16 +220,12 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // Draw a relationship line between two entities with crow's foot notation
-  // side1/side2: 'top'|'bottom'|'left'|'right' — which edge to connect from
-  // card1/card2: '1'|'N'|'0..1'|'0..N' — cardinality label at that end
-  // mandatory1/mandatory2: boolean — double line (mandatory) or line+circle (optional)
+  // side: top, bottom, left or right. card: 1, N, 0..1 or 0..N.
   function drawRelationship(id1, side1, card1, id2, side2, card2, options = {}) {
     const b1 = getBox(id1);
     const b2 = getBox(id2);
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
 
-    // Get anchor point on a box edge
     function anchor(box, side, offset = 0) {
       switch (side) {
         case 'top':    return { x: box.cx + offset, y: box.top };
@@ -242,7 +238,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const p1 = anchor(b1, side1, options.offset1 || 0);
     const p2 = anchor(b2, side2, options.offset2 || 0);
 
-    // Main line
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('x1', p1.x);
     line.setAttribute('y1', p1.y);
@@ -252,12 +247,10 @@ document.addEventListener('DOMContentLoaded', () => {
     line.setAttribute('stroke-width', '1.5');
     g.appendChild(line);
 
-    // Draw cardinality symbols at an endpoint
     function drawCard(px, py, side, card, isMandatory) {
-      const len = 10;  // symbol size
-      const gap = 4;   // gap from box edge
+      const len = 10;
+      const gap = 4;
 
-      // Direction vector pointing away from the box
       let dx = 0, dy = 0;
       switch (side) {
         case 'top':    dy = -1; break;
@@ -269,12 +262,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const baseX = px + dx * gap;
       const baseY = py + dy * gap;
 
-      // Perpendicular
       const perpX = -dy;
       const perpY = dx;
 
       if (card === '1' || card === '0..1') {
-        // Single line perpendicular to the connection line
         const l1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         l1.setAttribute('x1', baseX + perpX * len);
         l1.setAttribute('y1', baseY + perpY * len);
@@ -285,7 +276,6 @@ document.addEventListener('DOMContentLoaded', () => {
         g.appendChild(l1);
 
         if (isMandatory) {
-          // Second line for mandatory
           const off = 6;
           const l2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
           l2.setAttribute('x1', baseX + dx * off + perpX * len);
@@ -296,7 +286,6 @@ document.addEventListener('DOMContentLoaded', () => {
           l2.setAttribute('stroke-width', '2');
           g.appendChild(l2);
         } else {
-          // Circle for optional
           const circleOff = 10;
           const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
           c.setAttribute('cx', baseX + dx * circleOff);
@@ -310,11 +299,10 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (card === 'N' || card === '0..N') {
-        // Crow's foot: three lines fanning out from a point
+        // Crow's foot
         const tipX = baseX + dx * 14;
         const tipY = baseY + dy * 14;
 
-        // Center prong
         const l1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         l1.setAttribute('x1', baseX);
         l1.setAttribute('y1', baseY);
@@ -324,7 +312,6 @@ document.addEventListener('DOMContentLoaded', () => {
         l1.setAttribute('stroke-width', '1.5');
         g.appendChild(l1);
 
-        // Left prong
         const l2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         l2.setAttribute('x1', baseX + perpX * len);
         l2.setAttribute('y1', baseY + perpY * len);
@@ -334,7 +321,6 @@ document.addEventListener('DOMContentLoaded', () => {
         l2.setAttribute('stroke-width', '1.5');
         g.appendChild(l2);
 
-        // Right prong
         const l3 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         l3.setAttribute('x1', baseX - perpX * len);
         l3.setAttribute('y1', baseY - perpY * len);
@@ -357,7 +343,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
-      // Cardinality text label
       const labelOff = 22;
       const labelPerpOff = 14;
       const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
@@ -377,42 +362,36 @@ document.addEventListener('DOMContentLoaded', () => {
     svg.appendChild(g);
   }
 
-  // User (bottom of Session) ← 1:N → (top of Session)
   drawRelationship(
     'e-user', 'top', '1',
     'e-session', 'bottom', 'N',
     { mandatory1: true, mandatory2: true, offset1: -40 }
   );
 
-  // User → Account
   drawRelationship(
     'e-user', 'top', '1',
     'e-account', 'bottom', 'N',
     { mandatory1: true, mandatory2: true, offset1: 40 }
   );
 
-  // User → Employee
   drawRelationship(
     'e-user', 'right', '1',
     'e-employee', 'left', 'N',
     { mandatory1: true, mandatory2: true }
   );
 
-  // User → AnalysisSession
   drawRelationship(
     'e-user', 'bottom', '1',
     'e-analysis', 'top', 'N',
     { mandatory1: true, mandatory2: true }
   );
 
-  // Employee → AnalysisSession (optional)
   drawRelationship(
     'e-employee', 'bottom', '0..1',
     'e-analysis', 'right', '0..N',
     { mandatory1: false, mandatory2: false }
   );
 
-  // AnalysisSession → Utterance
   drawRelationship(
     'e-analysis', 'bottom', '1',
     'e-utterance', 'top', 'N',

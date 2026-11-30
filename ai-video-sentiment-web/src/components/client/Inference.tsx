@@ -29,19 +29,18 @@ interface InferenceProps {
 }
 
 export function Inference({ employees, interviewerName }: InferenceProps) {
-  // Form fields are drafts: they survive a visit to another tab.
+  // Drafts survive a visit to another tab.
   const [title, setTitle] = useDraft("upload.title", "");
   const [sessionType, setSessionType] = useDraft<SessionType>(
     "upload.sessionType",
     "interview",
   );
   const [employeeId, setEmployeeId] = useDraft("upload.employeeId", "");
-  // Manila's day, the same clock the server checks the date against.
+  // Manila's day, same as the server check.
   const today = dayKey(new Date());
   const [sessionDate, setSessionDate] = useDraft("upload.sessionDate", today);
   const dateError = sessionDate > today ? FUTURE_DATE_MESSAGE : null;
 
-  // Meeting participants (declared at upload; bound to speakers later)
   const [participantIds, setParticipantIds] = useDraft<string[]>(
     "upload.participantIds",
     Array<string>(MIN_MEETING_PARTICIPANTS).fill(""),
@@ -66,7 +65,6 @@ export function Inference({ employees, interviewerName }: InferenceProps) {
     setParticipantIds((prev) => prev.map((v, i) => (i === idx ? value : v)));
   }
 
-  // Onboarding candidate fields
   const [candidateFirstName, setCandidateFirstName] = useDraft(
     "upload.candidateFirstName",
     "",
@@ -88,7 +86,6 @@ export function Inference({ employees, interviewerName }: InferenceProps) {
     "",
   );
 
-  // Validation touch state
   const [nameTouched, setNameTouched] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
 

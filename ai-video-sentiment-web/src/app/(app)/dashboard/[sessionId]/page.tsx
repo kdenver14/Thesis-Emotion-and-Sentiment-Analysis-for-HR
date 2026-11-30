@@ -35,8 +35,7 @@ import {
   toPercentSlices,
 } from "~/types/analysis";
 
-// Retention dates are shown in the HR team's timezone so the deletion date on
-// screen matches the day the server-side purge actually acts.
+// Manila time so the date shown matches the day the purge runs.
 const RETENTION_TZ = "Asia/Manila";
 const retentionDateFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: RETENTION_TZ,
@@ -64,8 +63,7 @@ export default async function SessionDetailPage({ params }: PageProps) {
   const sessionTypeLabel =
     SESSION_TYPE_LABELS[session.sessionType] ?? session.sessionType;
 
-  // UPLOADING is reached when the user leaves the upload page mid-upload:
-  // same loading view, so Cancel is always one click from the dashboard.
+  // UPLOADING means the user left mid-upload. Same view, so Cancel is right there.
   if (session.status === "PROCESSING" || session.status === "UPLOADING") {
     const uploading = session.status === "UPLOADING";
     return (
@@ -134,8 +132,7 @@ export default async function SessionDetailPage({ params }: PageProps) {
         .filter((s): s is string => s !== null),
     ),
   ];
-  // Same pure function that wrote the stored summary text, so the visual
-  // summary and the text always agree.
+  // Same function that wrote the stored summary, so they agree.
   const summary = generateSummary(
     session.utterances.map((u) => ({
       start_time: u.startTime,
@@ -147,7 +144,6 @@ export default async function SessionDetailPage({ params }: PageProps) {
 
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-8">
-      {/* Header */}
       <div className="flex flex-col gap-3">
         <Link
           href="/dashboard"
@@ -177,8 +173,6 @@ export default async function SessionDetailPage({ params }: PageProps) {
             )}
           </div>
         </div>
-        {/* Icons stand in for word labels to keep the row light; each icon
-            still names its value for hover and screen readers. */}
         <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
           <Fact icon={FiCalendar} label="Date">
             {session.sessionDate.toLocaleDateString("en-GB")}
@@ -221,7 +215,6 @@ export default async function SessionDetailPage({ params }: PageProps) {
         </dl>
       </div>
 
-      {/* Interview candidate */}
       {session.onboardingCandidate && (
         <div className="rounded-xl border border-gray-200 p-4">
           <h2 className="mb-3 text-sm font-medium text-gray-700">
@@ -323,8 +316,6 @@ export default async function SessionDetailPage({ params }: PageProps) {
         filterPath={`/dashboard/${session.id}`}
       />
 
-      {/* Meeting participant/speaker binding stays visible: speakerLabel is
-          the per-employee analytics join key, so it must never be buried. */}
       {session.sessionType === "meeting" && (
         <MeetingSpeakerBinding
           sessionId={session.id}
@@ -334,10 +325,9 @@ export default async function SessionDetailPage({ params }: PageProps) {
         />
       )}
 
-      {/* Target of the summary legend links (#transcript). */}
       <section
         id="transcript"
-        // Focusable so keyboard users land here after a legend link jumps.
+        // Focusable so the legend links can move focus here.
         tabIndex={-1}
         className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-gray-200 p-4 focus:outline-none"
       >

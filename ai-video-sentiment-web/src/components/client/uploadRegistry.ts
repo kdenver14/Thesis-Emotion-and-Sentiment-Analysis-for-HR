@@ -1,6 +1,4 @@
-// Uploads run in the browser tab and keep going during in-app navigation.
-// The session page's Cancel uses this to stop one that is still sending, so
-// no video lands in storage after its session was deleted.
+// Lets the session page's Cancel stop an upload that's still sending.
 const active = new Map<string, AbortController>();
 
 export function trackUpload(sessionId: string, controller: AbortController): void {

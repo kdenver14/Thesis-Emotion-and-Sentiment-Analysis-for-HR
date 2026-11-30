@@ -22,9 +22,7 @@ interface Props {
   view: EmotionView;
 }
 
-// Container query on the card's own width (not the screen's): at 40rem and
-// up the caption and summary sit beside the donut in what was empty space;
-// narrower cards stack them underneath.
+// Container query on the card's width, not the screen's.
 const SIDE_WHEN_WIDE = "hidden [@container(min-width:40rem)]:flex";
 const BELOW_WHEN_NARROW = "flex [@container(min-width:40rem)]:hidden";
 
@@ -63,21 +61,16 @@ export function EmotionBars({
   }
 
   const sorted = [...bars].sort((a, b) => b.confidence - a.confidence);
-  // Per-bar integer percentages that always sum to 100 (Hamilton); indexed
-  // positionally to the sorted bars.
+  // Integer percents that always add up to 100.
   const barPcts = distributePercents(sorted.map((s) => s.confidence));
 
   const top = sorted[0];
   const topPct = barPcts[0] ?? 0;
 
-  // Donut slices, positionally aligned to the Hamilton percents so the pie
-  // and the legend show the same integers that always sum to 100. Zero
-  // slices are dropped so the "expressive only" view has no empty wedges.
+  // Zero slices are dropped so the expressive view has no empty wedges.
   const detected = sorted
     .map((s, i) => ({ label: s.label, value: barPcts[i] ?? 0 }))
     .filter((d) => d.value > 0);
-  // "All emotions" names every emotion: the ones no line showed are listed
-  // at 0% (the donut draws no arc for them).
   const pieData =
     view === "all"
       ? [

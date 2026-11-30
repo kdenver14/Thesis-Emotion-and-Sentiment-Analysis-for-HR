@@ -64,8 +64,6 @@ export interface SessionMetadataInput {
   sessionDate?: string;
   interviewerName?: string;
   onboardingCandidate?: OnboardingCandidateInput;
-  // Meeting type only: employee ids declared at upload, bound to
-  // detected speakers post-inference.
   participantEmployeeIds?: string[];
 }
 
@@ -85,20 +83,13 @@ export interface TopEmotionBreakdown {
   topEmotion: string;
   topEmotionPct: number;
   total: number;
-  // Share of utterances by their dominant emotion (incl. neutral), sorted desc.
   breakdown: Score[];
 }
 
-// Each utterance's dominant (argmax) emotion, tallied in first-seen order.
-// Sessions store this tally (AnalysisSession.emotionCounts) so lists and the
-// dashboard never re-read every utterance. The key order breaks ties in the
-// breakdowns below, so it must be kept (JSON keeps insertion order for
-// non-numeric keys).
+// Key order breaks ties, so keep it (JSON keeps insertion order).
 export type EmotionCounts = Record<string, number>;
 
-// A line's highest score; on a tie the first listed wins; undefined when it
-// has none. Every per-line figure (donuts, transcript badges and filter,
-// stress peaks) uses this one rule, so the numbers always agree.
+// First listed wins a tie. Every per-line figure uses this, so the numbers agree.
 export function mainScore(scores: Score[]): Score | undefined {
   let top: Score | undefined;
   for (const s of scores) {
@@ -107,7 +98,6 @@ export function mainScore(scores: Score[]): Score | undefined {
   return top;
 }
 
-// Tally of each score list's main label. Lists with no scores are skipped.
 function countTopLabels(lists: Score[][]): EmotionCounts {
   const counts: EmotionCounts = {};
   for (const scores of lists) {
@@ -129,17 +119,13 @@ export function countTopSentiments(
   return countTopLabels(utterances.map((u) => u.sentiments));
 }
 
-// Most frequent label in a tally (first seen wins a tie); "neutral" when empty.
 export function topLabel(counts: EmotionCounts): string {
   return (
     Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "neutral"
   );
 }
 
-// Share of lines whose main sentiment is each label, as integer percents
-// summing to 100. Every sentiment figure in the app (session donut, dashboard,
-// employee page, summary text, exports) uses this, so a session reads the same
-// everywhere and matches the transcript lines the legend links to.
+// Every sentiment figure in the app uses this, so a session reads the same everywhere.
 export function sentimentFromCounts(counts: EmotionCounts): SentimentBreakdown {
   const [positive = 0, neutral = 0, negative = 0] = distributePercents([
     counts.positive ?? 0,
@@ -149,8 +135,6 @@ export function sentimentFromCounts(counts: EmotionCounts): SentimentBreakdown {
   return { positive, neutral, negative };
 }
 
-// Sums tallies in the order given; a label first seen earlier stays ahead
-// on ties.
 export function mergeEmotionCounts(tallies: EmotionCounts[]): EmotionCounts {
   const merged: EmotionCounts = {};
   for (const tally of tallies) {
@@ -161,7 +145,6 @@ export function mergeEmotionCounts(tallies: EmotionCounts[]): EmotionCounts {
   return merged;
 }
 
-// `total` is the utterance count, including any without emotion scores.
 export function topEmotionFromCounts(
   counts: EmotionCounts,
   total: number,
@@ -244,9 +227,7 @@ export function computeAverages(utterances: ScoredUtterance[]): {
     }
   }
 
-  // Average over EVERY utterance: a label missing from an utterance's stored
-  // top 3 counts as 0. Dividing only by the utterances that listed it made
-  // rarely-seen emotions look as big as common ones.
+  // Average over every utterance, a missing label counts as 0. Otherwise rare emotions look as big as common ones.
   const total = utterances.length;
   const avg = (arr: number[]) =>
     total === 0 ? 0 : arr.reduce((a, b) => a + b, 0) / total;
@@ -277,8 +258,6 @@ export interface EmployeeSessionMetrics {
   expressiveEmotions: Score[];
 }
 
-// Recomputes the ParsedSession numeric subset from an arbitrary utterance
-// slice (a single meeting participant's mapped-speaker utterances).
 export function computeEmployeeSessionMetrics(
   utterances: ScoredUtterance[],
 ): EmployeeSessionMetrics {
@@ -295,10 +274,7 @@ export function computeEmployeeSessionMetrics(
   };
 }
 
-// Hamilton largest-remainder: given shares that are intended to sum to a
-// known total (default 100), returns integers that sum to exactly that total.
-// Rounding each share independently can drift by +/- 1 per bucket; this keeps
-// the sum stable for display (e.g. percentage bars that must add to 100).
+// Largest remainder, so the integers add up to exactly the total.
 export function distributePercents(shares: number[], total = 100): number[] {
   if (shares.length === 0) return [];
   const sum = shares.reduce((a, b) => a + b, 0);
@@ -318,8 +294,6 @@ export function distributePercents(shares: number[], total = 100): number[] {
   return floors;
 }
 
-// Mean of each label's share across several breakdowns, each weighted
-// equally (one per session); a label missing from a breakdown counts as 0.
 export function averageShares(breakdowns: Score[][]): Score[] {
   if (breakdowns.length === 0) return [];
   const sums: Record<string, number> = {};
@@ -332,8 +306,6 @@ export function averageShares(breakdowns: Score[][]): Score[] {
   }));
 }
 
-// Shares -> integer percent slices for a donut and its legend: largest first,
-// summing to exactly 100, zero slices dropped.
 export function toPercentSlices(
   scores: Score[],
 ): { label: string; value: number }[] {

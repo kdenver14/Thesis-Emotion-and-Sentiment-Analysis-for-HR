@@ -23,19 +23,13 @@ import {
   welcomeTemplate,
 } from "~/server/mail/templates";
 
-// Business logic only. No nodemailer, no token hashing here: those live in the
-// mail boundary and the token repository respectively.
-
 const BCRYPT_ROUNDS = 12;
 
 function linkFor(path: string, rawToken: string): string {
   return `${env.APP_URL}${path}?token=${encodeURIComponent(rawToken)}`;
 }
 
-// Issues a verification token and emails the link. With `tempPassword` (new
-// admin-created account) the email is the welcome email carrying it. Throws
-// on send failure so the caller can decide whether that is fatal (createUser
-// treats it as a non-fatal warning; resend surfaces it generically).
+// Throws if the email fails to send, the caller decides whether that's fatal.
 export async function sendVerificationEmail(
   userId: string,
   tempPassword?: string,
@@ -84,9 +78,7 @@ export async function confirmEmail(
   return { ok: true, alreadyVerified: false };
 }
 
-// Generic by contract: callers must return the same response whether or not a
-// matching account exists (no account enumeration). Rate-limit is swallowed
-// here for the same reason.
+// Same response whether or not the account exists, which is why the rate limit is swallowed too.
 export async function requestPasswordReset(email: string): Promise<void> {
   const user = await db.user.findUnique({
     where: { email },
@@ -107,8 +99,6 @@ export async function requestPasswordReset(email: string): Promise<void> {
   }
 }
 
-// For the reset page: lets it say a link is dead when it opens, instead of
-// after the user has typed a new password.
 export async function isResetLinkUsable(rawToken: string): Promise<boolean> {
   return (await peekToken(rawToken))?.purpose === "reset";
 }
@@ -138,12 +128,9 @@ export async function resetPassword(
   const hashed = await bcrypt.hash(parsed.data, BCRYPT_ROUNDS);
   await db.user.update({
     where: { id: bound.userId },
-    // A reset sets a password of their own, so it also ends a pending
-    // temporary-password change.
     data: { password: hashed, mustChangePassword: false },
   });
-  // A credential rotation must evict every remembered device: an attacker
-  // who triggered the reset (or had a trusted device) loses 2FA bypass.
+  // Drop remembered devices so whoever triggered the reset loses the 2FA skip.
   await revokeAllForUser(bound.userId);
   await recordAudit({
     actorId: bound.userId,
@@ -156,9 +143,6 @@ export async function resetPassword(
   return { ok: true };
 }
 
-// Step-up: emails a 6-digit code to the signed-in user before they may change
-// their password. Caller has already re-checked the current password, so a
-// missing-email case is a real error worth surfacing (not generic).
 export async function sendPasswordChangeCode(
   userId: string,
 ): Promise<{ ok: boolean; error?: string }> {
@@ -193,10 +177,6 @@ export async function verifyPasswordChangeCode(
   return verifyCode("pwchange", userId, code);
 }
 
-// Login 2FA: emails a 6-digit code. Caller has already verified email +
-// password, so a missing-email case is a real (non-generic) error. Rate
-// limit collapses to a friendly wait message (the user is mid-login, not
-// enumerating).
 export async function sendLoginCode(
   userId: string,
 ): Promise<{ ok: boolean; error?: string }> {

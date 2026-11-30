@@ -6,7 +6,7 @@ import { auth } from "~/server/auth";
 import { getAuditLogPage } from "~/actions/audit";
 import { isRole, ROLE_LABELS } from "~/types/roles";
 
-// Match DASHBOARD_TZ in src/server/repositories/session.ts.
+// Same as DASHBOARD_TZ in the session repository.
 const AUDIT_TZ = "Asia/Manila";
 const auditDateFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: AUDIT_TZ,
@@ -52,8 +52,6 @@ export default async function AuditLogPage({
   const pageButton =
     "inline-flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-gray-600";
 
-  // Same table look as the Employees list: one bordered container, a light
-  // header band, thin row dividers, paging only past one page.
   return (
     <div className="flex flex-col gap-3 p-4 sm:p-8">
       {entries.length === 0 ? (
@@ -61,7 +59,6 @@ export default async function AuditLogPage({
           No changes recorded yet.
         </div>
       ) : (
-        // Scrolls sideways inside the card on phones instead of squeezing columns.
         <div className="overflow-x-auto rounded-xl border border-gray-200">
           <table className="w-full text-sm">
             <thead>
