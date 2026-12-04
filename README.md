@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="docs/dashboard.jpg" alt="The dashboard: sessions, sentiment split, top emotions and the 30-day emotion trend" width="860">
+<video src="docs/demo.mp4" controls preload="none" width="860" aria-label="HR Sentiment Analysis demo"></video>
+
+[Watch the one-minute demo](docs/demo.mp4?raw=true)
 
 # HR Sentiment Analysis
 
