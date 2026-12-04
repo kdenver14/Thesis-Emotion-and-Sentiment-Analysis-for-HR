@@ -1,8 +1,10 @@
 <div align="center">
 
-<video src="docs/demo.mp4" controls preload="none" width="860" aria-label="HR Sentiment Analysis demo"></video>
 
-[Watch the one-minute demo](docs/demo.mp4?raw=true)
+
+https://github.com/user-attachments/assets/917ed499-bc7c-4217-a08c-fd304263e807
+
+
 
 # HR Sentiment Analysis
 
